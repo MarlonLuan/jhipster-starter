@@ -1,16 +1,14 @@
 import { HttpClient, HttpResponse, httpResource } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { ApplicationConfigService } from 'app/core/config/application-config.service';
-import { createRequestOption } from 'app/core/request/request-util';
-import { isPresent } from 'app/core/util/operators';
+import { serverApiUrl } from 'app/config';
+import { createRequestOption } from 'app/core/request';
+import { entityUrl } from 'app/shared/jhipster/entity-url';
 import { IRegion, NewRegion } from '../region.model';
 
-export type PartialUpdateRegion = Partial<IRegion> & Pick<IRegion, 'id'>;
-
-@Injectable()
+@Service()
 export class RegionsService {
   readonly regionsParams = signal<Record<string, string | number | boolean | readonly (string | number | boolean)[]> | undefined>(
     undefined,
@@ -27,11 +25,10 @@ export class RegionsService {
    * In case of error while fetching the regions, the signal is set to an empty array.
    */
   readonly regions = computed(() => (this.regionsResource.hasValue() ? this.regionsResource.value() : []));
-  protected readonly applicationConfigService = inject(ApplicationConfigService);
-  protected readonly resourceUrl = this.applicationConfigService.getEndpointFor('api/regions');
+  protected readonly resourceUrl = `${serverApiUrl}api/regions`;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class RegionService extends RegionsService {
   protected readonly http = inject(HttpClient);
 
@@ -40,15 +37,11 @@ export class RegionService extends RegionsService {
   }
 
   update(region: IRegion): Observable<IRegion> {
-    return this.http.put<IRegion>(`${this.resourceUrl}/${encodeURIComponent(this.getRegionIdentifier(region))}`, region);
-  }
-
-  partialUpdate(region: PartialUpdateRegion): Observable<IRegion> {
-    return this.http.patch<IRegion>(`${this.resourceUrl}/${encodeURIComponent(this.getRegionIdentifier(region))}`, region);
+    return this.http.put<IRegion>(entityUrl(this.resourceUrl, this.getRegionIdentifier(region)), region);
   }
 
   find(id: string): Observable<IRegion> {
-    return this.http.get<IRegion>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.get<IRegion>(entityUrl(this.resourceUrl, id));
   }
 
   query(req?: any): Observable<HttpResponse<IRegion[]>> {
@@ -57,7 +50,7 @@ export class RegionService extends RegionsService {
   }
 
   delete(id: string): Observable<undefined> {
-    return this.http.delete<undefined>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.delete<undefined>(entityUrl(this.resourceUrl, id));
   }
 
   getRegionIdentifier(region: Pick<IRegion, 'id'>): string {
@@ -72,7 +65,7 @@ export class RegionService extends RegionsService {
     regionCollection: Type[],
     ...regionsToCheck: (Type | null | undefined)[]
   ): Type[] {
-    const regions: Type[] = regionsToCheck.filter(isPresent);
+    const regions: Type[] = regionsToCheck.filter(regionItem => regionItem !== null && regionItem !== undefined);
     if (regions.length > 0) {
       const regionCollectionIdentifiers = regionCollection.map(regionItem => this.getRegionIdentifier(regionItem));
       const regionsToAdd = regions.filter(regionItem => {

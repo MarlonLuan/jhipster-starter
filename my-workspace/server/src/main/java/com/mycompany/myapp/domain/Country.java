@@ -25,14 +25,14 @@ public class Country implements Serializable {
     @Column(name = "country_name")
     private String countryName;
 
-    @JsonIgnoreProperties(value = { "country" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "countryAsRegion" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(unique = true)
     private Region region;
 
-    @JsonIgnoreProperties(value = { "country", "department" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "country", "departmentAsLocation" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "country")
-    private Location location;
+    private Location locationAsCountry;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -75,22 +75,22 @@ public class Country implements Serializable {
         return this;
     }
 
-    public Location getLocation() {
-        return this.location;
+    public Location getLocationAsCountry() {
+        return this.locationAsCountry;
     }
 
-    public void setLocation(Location location) {
-        if (this.location != null) {
-            this.location.setCountry(null);
+    public void setLocationAsCountry(Location location) {
+        if (this.locationAsCountry != null) {
+            this.locationAsCountry.setCountry(null);
         }
         if (location != null) {
             location.setCountry(this);
         }
-        this.location = location;
+        this.locationAsCountry = location;
     }
 
-    public Country location(Location location) {
-        this.setLocation(location);
+    public Country locationAsCountry(Location location) {
+        this.setLocationAsCountry(location);
         return this;
     }
 
@@ -101,10 +101,7 @@ public class Country implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Country)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Country) o).getId());
+        return o instanceof Country other && getId() != null && getId().equals(other.getId());
     }
 
     @Override

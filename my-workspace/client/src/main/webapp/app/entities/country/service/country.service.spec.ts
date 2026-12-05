@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { ICountry } from '../country.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../country.test-samples';
 
-import { CountryService } from './country.service';
+import { CountriesService, CountryService } from './country.service';
 
 const requireRestSample: ICountry = {
   ...sampleWithRequiredData,
@@ -30,7 +30,7 @@ describe('Country Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('a1ca43c7-d3dc-4ed5-b59f-305e45dea973').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
@@ -61,18 +61,6 @@ describe('Country Service', () => {
       expect(expectedResult).toMatchObject(expected);
     });
 
-    it('should partial update a Country', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
     it('should return a list of Country', () => {
       const returnedFromService = { ...requireRestSample };
 
@@ -82,12 +70,11 @@ describe('Country Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Country', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('a1ca43c7-d3dc-4ed5-b59f-305e45dea973').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -179,7 +166,7 @@ describe('Country Service', () => {
         expect(compareResult2).toEqual(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: 'a1ca43c7-d3dc-4ed5-b59f-305e45dea973' };
         const entity2 = { id: 'a1ca43c7-d3dc-4ed5-b59f-305e45dea973' };
 
@@ -188,6 +175,21 @@ describe('Country Service', () => {
 
         expect(compareResult1).toEqual(true);
         expect(compareResult2).toEqual(true);
+      });
+    });
+  });
+
+  describe('CountriesService', () => {
+    it('should list the countries of the params', async () => {
+      const countriesService = TestBed.inject(CountriesService);
+      countriesService.countriesParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(countriesService.countries()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

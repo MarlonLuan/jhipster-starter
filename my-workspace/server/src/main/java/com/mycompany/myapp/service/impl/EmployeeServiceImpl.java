@@ -27,9 +27,9 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     private static final Logger LOG = LoggerFactory.getLogger(EmployeeServiceImpl.class);
 
-    private final EmployeeRepository employeeRepository;
+    protected final EmployeeRepository employeeRepository;
 
-    private final EmployeeMapper employeeMapper;
+    protected final EmployeeMapper employeeMapper;
 
     public EmployeeServiceImpl(EmployeeRepository employeeRepository, EmployeeMapper employeeMapper) {
         this.employeeRepository = employeeRepository;
@@ -53,21 +53,6 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
-    public Optional<EmployeeDTO> partialUpdate(EmployeeDTO employeeDTO) {
-        LOG.debug("Request to partially update Employee : {}", employeeDTO);
-
-        return employeeRepository
-            .findById(employeeDTO.getId())
-            .map(existingEmployee -> {
-                employeeMapper.partialUpdate(existingEmployee, employeeDTO);
-
-                return existingEmployee;
-            })
-            .map(employeeRepository::save)
-            .map(employeeMapper::toDto);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Page<EmployeeDTO> findAll(Pageable pageable) {
         LOG.debug("Request to get all Employees");
@@ -75,14 +60,14 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     /**
-     *  Get all the employees where JobHistory is {@code null}.
+     *  Get all the employees where JobHistoryAsEmployee is {@code null}.
      *  @return the list of entities.
      */
     @Transactional(readOnly = true)
-    public List<EmployeeDTO> findAllWhereJobHistoryIsNull() {
-        LOG.debug("Request to get all employees where JobHistory is null");
+    public List<EmployeeDTO> findAllWhereJobHistoryAsEmployeeIsNull() {
+        LOG.debug("Request to get all employees where JobHistoryAsEmployee is null");
         return StreamSupport.stream(employeeRepository.findAll().spliterator(), false)
-            .filter(employee -> employee.getJobHistory() == null)
+            .filter(employee -> employee.getJobHistoryAsEmployee() == null)
             .map(employeeMapper::toDto)
             .collect(Collectors.toCollection(LinkedList::new));
     }
