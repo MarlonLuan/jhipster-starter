@@ -1,16 +1,14 @@
 import { HttpClient, HttpResponse, httpResource } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { ApplicationConfigService } from 'app/core/config/application-config.service';
-import { createRequestOption } from 'app/core/request/request-util';
-import { isPresent } from 'app/core/util/operators';
+import { serverApiUrl } from 'app/config';
+import { createRequestOption } from 'app/core/request';
+import { entityUrl } from 'app/shared/jhipster/entity-url';
 import { IDepartment, NewDepartment } from '../department.model';
 
-export type PartialUpdateDepartment = Partial<IDepartment> & Pick<IDepartment, 'id'>;
-
-@Injectable()
+@Service()
 export class DepartmentsService {
   readonly departmentsParams = signal<Record<string, string | number | boolean | readonly (string | number | boolean)[]> | undefined>(
     undefined,
@@ -27,11 +25,10 @@ export class DepartmentsService {
    * In case of error while fetching the departments, the signal is set to an empty array.
    */
   readonly departments = computed(() => (this.departmentsResource.hasValue() ? this.departmentsResource.value() : []));
-  protected readonly applicationConfigService = inject(ApplicationConfigService);
-  protected readonly resourceUrl = this.applicationConfigService.getEndpointFor('api/departments');
+  protected readonly resourceUrl = `${serverApiUrl}api/departments`;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class DepartmentService extends DepartmentsService {
   protected readonly http = inject(HttpClient);
 
@@ -40,15 +37,11 @@ export class DepartmentService extends DepartmentsService {
   }
 
   update(department: IDepartment): Observable<IDepartment> {
-    return this.http.put<IDepartment>(`${this.resourceUrl}/${encodeURIComponent(this.getDepartmentIdentifier(department))}`, department);
-  }
-
-  partialUpdate(department: PartialUpdateDepartment): Observable<IDepartment> {
-    return this.http.patch<IDepartment>(`${this.resourceUrl}/${encodeURIComponent(this.getDepartmentIdentifier(department))}`, department);
+    return this.http.put<IDepartment>(entityUrl(this.resourceUrl, this.getDepartmentIdentifier(department)), department);
   }
 
   find(id: string): Observable<IDepartment> {
-    return this.http.get<IDepartment>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.get<IDepartment>(entityUrl(this.resourceUrl, id));
   }
 
   query(req?: any): Observable<HttpResponse<IDepartment[]>> {
@@ -57,7 +50,7 @@ export class DepartmentService extends DepartmentsService {
   }
 
   delete(id: string): Observable<undefined> {
-    return this.http.delete<undefined>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.delete<undefined>(entityUrl(this.resourceUrl, id));
   }
 
   getDepartmentIdentifier(department: Pick<IDepartment, 'id'>): string {
@@ -72,7 +65,7 @@ export class DepartmentService extends DepartmentsService {
     departmentCollection: Type[],
     ...departmentsToCheck: (Type | null | undefined)[]
   ): Type[] {
-    const departments: Type[] = departmentsToCheck.filter(isPresent);
+    const departments: Type[] = departmentsToCheck.filter(departmentItem => departmentItem !== null && departmentItem !== undefined);
     if (departments.length > 0) {
       const departmentCollectionIdentifiers = departmentCollection.map(departmentItem => this.getDepartmentIdentifier(departmentItem));
       const departmentsToAdd = departments.filter(departmentItem => {

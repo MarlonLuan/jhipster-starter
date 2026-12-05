@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { ITask } from '../task.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../task.test-samples';
 
-import { TaskService } from './task.service';
+import { TaskService, TasksService } from './task.service';
 
 const requireRestSample: ITask = {
   ...sampleWithRequiredData,
@@ -30,7 +30,7 @@ describe('Task Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('ca341530-545c-46df-8582-8232c8c59bdb').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
@@ -61,18 +61,6 @@ describe('Task Service', () => {
       expect(expectedResult).toMatchObject(expected);
     });
 
-    it('should partial update a Task', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
     it('should return a list of Task', () => {
       const returnedFromService = { ...requireRestSample };
 
@@ -82,12 +70,11 @@ describe('Task Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Task', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('ca341530-545c-46df-8582-8232c8c59bdb').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -179,7 +166,7 @@ describe('Task Service', () => {
         expect(compareResult2).toEqual(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: 'ca341530-545c-46df-8582-8232c8c59bdb' };
         const entity2 = { id: 'ca341530-545c-46df-8582-8232c8c59bdb' };
 
@@ -188,6 +175,21 @@ describe('Task Service', () => {
 
         expect(compareResult1).toEqual(true);
         expect(compareResult2).toEqual(true);
+      });
+    });
+  });
+
+  describe('TasksService', () => {
+    it('should list the tasks of the params', async () => {
+      const tasksService = TestBed.inject(TasksService);
+      tasksService.tasksParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(tasksService.tasks()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

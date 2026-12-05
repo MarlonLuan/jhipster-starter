@@ -1,16 +1,14 @@
 import { HttpClient, HttpResponse, httpResource } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { ApplicationConfigService } from 'app/core/config/application-config.service';
-import { createRequestOption } from 'app/core/request/request-util';
-import { isPresent } from 'app/core/util/operators';
+import { serverApiUrl } from 'app/config';
+import { createRequestOption } from 'app/core/request';
+import { entityUrl } from 'app/shared/jhipster/entity-url';
 import { IJob, NewJob } from '../job.model';
 
-export type PartialUpdateJob = Partial<IJob> & Pick<IJob, 'id'>;
-
-@Injectable()
+@Service()
 export class JobsService {
   readonly jobsParams = signal<Record<string, string | number | boolean | readonly (string | number | boolean)[]> | undefined>(undefined);
   readonly jobsResource = httpResource<IJob[]>(() => {
@@ -25,11 +23,10 @@ export class JobsService {
    * In case of error while fetching the jobs, the signal is set to an empty array.
    */
   readonly jobs = computed(() => (this.jobsResource.hasValue() ? this.jobsResource.value() : []));
-  protected readonly applicationConfigService = inject(ApplicationConfigService);
-  protected readonly resourceUrl = this.applicationConfigService.getEndpointFor('api/jobs');
+  protected readonly resourceUrl = `${serverApiUrl}api/jobs`;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class JobService extends JobsService {
   protected readonly http = inject(HttpClient);
 
@@ -38,15 +35,11 @@ export class JobService extends JobsService {
   }
 
   update(job: IJob): Observable<IJob> {
-    return this.http.put<IJob>(`${this.resourceUrl}/${encodeURIComponent(this.getJobIdentifier(job))}`, job);
-  }
-
-  partialUpdate(job: PartialUpdateJob): Observable<IJob> {
-    return this.http.patch<IJob>(`${this.resourceUrl}/${encodeURIComponent(this.getJobIdentifier(job))}`, job);
+    return this.http.put<IJob>(entityUrl(this.resourceUrl, this.getJobIdentifier(job)), job);
   }
 
   find(id: string): Observable<IJob> {
-    return this.http.get<IJob>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.get<IJob>(entityUrl(this.resourceUrl, id));
   }
 
   query(req?: any): Observable<HttpResponse<IJob[]>> {
@@ -55,7 +48,7 @@ export class JobService extends JobsService {
   }
 
   delete(id: string): Observable<undefined> {
-    return this.http.delete<undefined>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.delete<undefined>(entityUrl(this.resourceUrl, id));
   }
 
   getJobIdentifier(job: Pick<IJob, 'id'>): string {
@@ -67,7 +60,7 @@ export class JobService extends JobsService {
   }
 
   addJobToCollectionIfMissing<Type extends Pick<IJob, 'id'>>(jobCollection: Type[], ...jobsToCheck: (Type | null | undefined)[]): Type[] {
-    const jobs: Type[] = jobsToCheck.filter(isPresent);
+    const jobs: Type[] = jobsToCheck.filter(jobItem => jobItem !== null && jobItem !== undefined);
     if (jobs.length > 0) {
       const jobCollectionIdentifiers = jobCollection.map(jobItem => this.getJobIdentifier(jobItem));
       const jobsToAdd = jobs.filter(jobItem => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vitest } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, ActivatedRouteSnapshot, Router, convertToParamMap } from '@angular/router';
@@ -28,7 +28,7 @@ describe('JobHistory routing resolve service', () => {
       ],
     });
     mockRouter = TestBed.inject(Router);
-    vitest.spyOn(mockRouter, 'navigate');
+    vi.spyOn(mockRouter, 'navigate');
     mockActivatedRouteSnapshot = TestBed.inject(ActivatedRoute).snapshot;
     service = TestBed.inject(JobHistoryService);
   });
@@ -36,8 +36,8 @@ describe('JobHistory routing resolve service', () => {
   describe('resolve', () => {
     it('should return IJobHistory returned by find', async () => {
       // GIVEN
-      service.find = vitest.fn(id => of({ id }));
-      mockActivatedRouteSnapshot.params = { id: '9fec3727-3421-4967-b213-ba36557ca194' };
+      service.find = vi.fn(id => of({ id }));
+      mockActivatedRouteSnapshot.params = { id: '9da078bb-af84-4931-a283-fb9e5a42b6fd' };
 
       // WHEN
       await new Promise<void>(resolve => {
@@ -45,8 +45,8 @@ describe('JobHistory routing resolve service', () => {
           jobHistoryResolve(mockActivatedRouteSnapshot).subscribe({
             next(result) {
               // THEN
-              expect(service.find).toHaveBeenCalledWith('9fec3727-3421-4967-b213-ba36557ca194');
-              expect(result).toEqual({ id: '9fec3727-3421-4967-b213-ba36557ca194' });
+              expect(service.find).toHaveBeenCalledWith('9da078bb-af84-4931-a283-fb9e5a42b6fd');
+              expect(result).toEqual({ id: '9da078bb-af84-4931-a283-fb9e5a42b6fd' });
               resolve();
             },
           });
@@ -56,7 +56,7 @@ describe('JobHistory routing resolve service', () => {
 
     it('should return null if id is not provided', async () => {
       // GIVEN
-      service.find = vitest.fn();
+      service.find = vi.fn();
       mockActivatedRouteSnapshot.params = {};
 
       // WHEN
@@ -76,30 +76,30 @@ describe('JobHistory routing resolve service', () => {
 
     it('should route to 404 page if data not found in server', async () => {
       // GIVEN
-      vitest.spyOn(service, 'find').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })));
-      mockActivatedRouteSnapshot.params = { id: '9fec3727-3421-4967-b213-ba36557ca194' };
+      vi.spyOn(service, 'find').mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })));
+      mockActivatedRouteSnapshot.params = { id: '9da078bb-af84-4931-a283-fb9e5a42b6fd' };
 
       // WHEN
       await TestBed.runInInjectionContext(async () => {
         await expect(lastValueFrom(jobHistoryResolve(mockActivatedRouteSnapshot))).rejects.toThrow('no elements in sequence');
         // THEN
-        expect(service.find).toHaveBeenCalledWith('9fec3727-3421-4967-b213-ba36557ca194');
+        expect(service.find).toHaveBeenCalledWith('9da078bb-af84-4931-a283-fb9e5a42b6fd');
         expect(mockRouter.navigate).toHaveBeenCalledWith(['404']);
       });
     });
 
     it('should route to error page if server returns an error other than 404', async () => {
       // GIVEN
-      vitest
-        .spyOn(service, 'find')
-        .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' })));
-      mockActivatedRouteSnapshot.params = { id: '9fec3727-3421-4967-b213-ba36557ca194' };
+      vi.spyOn(service, 'find').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' })),
+      );
+      mockActivatedRouteSnapshot.params = { id: '9da078bb-af84-4931-a283-fb9e5a42b6fd' };
 
       // WHEN
       await TestBed.runInInjectionContext(async () => {
         await expect(lastValueFrom(jobHistoryResolve(mockActivatedRouteSnapshot))).rejects.toThrow('no elements in sequence');
         // THEN
-        expect(service.find).toHaveBeenCalledWith('9fec3727-3421-4967-b213-ba36557ca194');
+        expect(service.find).toHaveBeenCalledWith('9da078bb-af84-4931-a283-fb9e5a42b6fd');
         expect(mockRouter.navigate).toHaveBeenCalledWith(['error']);
       });
     });

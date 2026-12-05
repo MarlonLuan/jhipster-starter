@@ -34,17 +34,17 @@ public class JobHistory implements Serializable {
     @Column(name = "language")
     private Language language;
 
-    @JsonIgnoreProperties(value = { "tasks", "employee", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "tasks", "employee", "jobHistoryAsJob" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(unique = true)
     private Job job;
 
-    @JsonIgnoreProperties(value = { "location", "employees", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "location", "employees", "jobHistoryAsDepartment" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(unique = true)
     private Department department;
 
-    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistoryAsEmployee" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(unique = true)
     private Employee employee;
@@ -149,10 +149,7 @@ public class JobHistory implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof JobHistory)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((JobHistory) o).getId());
+        return o instanceof JobHistory other && getId() != null && getId().equals(other.getId());
     }
 
     @Override
