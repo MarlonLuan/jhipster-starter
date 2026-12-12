@@ -1,9 +1,12 @@
 package com.mycompany.myapp.web.rest;
 
+import com.mycompany.myapp.domain.Task;
 import com.mycompany.myapp.repository.TaskRepository;
 import com.mycompany.myapp.service.TaskService;
 import com.mycompany.myapp.service.dto.TaskDTO;
 import com.mycompany.myapp.web.rest.errors.BadRequestAlertException;
+import com.mycompany.myapp.web.rest.errors.NotFoundAlertException;
+import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -16,12 +19,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tech.jhipster.web.util.HeaderUtil;
 import tech.jhipster.web.util.PaginationUtil;
 import tech.jhipster.web.util.ResponseUtil;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * REST controller for managing {@link com.mycompany.myapp.domain.Task}.
@@ -41,23 +49,29 @@ public class TaskResource {
 
     private final TaskRepository taskRepository;
 
-    public TaskResource(TaskService taskService, TaskRepository taskRepository) {
+    private final ObjectMapper om;
+
+    private final EntityManager em;
+
+    public TaskResource(TaskService taskService, TaskRepository taskRepository, ObjectMapper om, EntityManager em) {
         this.taskService = taskService;
         this.taskRepository = taskRepository;
+        this.om = om;
+        this.em = em;
     }
 
     /**
      * {@code POST  /tasks} : Create a new task.
      *
      * @param taskDTO the taskDTO to create.
-     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new taskDTO, or with status {@code 400 (Bad Request)} if the task has already an ID.
+     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new taskDTO, or with status {@code 400 (Bad Request)} if the task already has an ID.
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
     public ResponseEntity<TaskDTO> createTask(@RequestBody TaskDTO taskDTO) throws URISyntaxException {
         LOG.debug("REST request to save Task : {}", taskDTO);
         if (taskDTO.getId() != null) {
-            throw new BadRequestAlertException("A new task cannot already have an ID", ENTITY_NAME, "idexists");
+            throw BadRequestAlertException.idexists(ENTITY_NAME);
         }
         taskDTO = taskService.save(taskDTO);
         return ResponseEntity.created(new URI("/api/tasks/" + taskDTO.getId()))
@@ -72,22 +86,21 @@ public class TaskResource {
      * @param taskDTO the taskDTO to update.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated taskDTO,
      * or with status {@code 400 (Bad Request)} if the taskDTO is not valid,
+     * or with status {@code 404 (Not Found)} if the taskDTO is not found,
      * or with status {@code 500 (Internal Server Error)} if the taskDTO couldn't be updated.
-     * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
-    public ResponseEntity<TaskDTO> updateTask(@PathVariable(value = "id", required = false) final UUID id, @RequestBody TaskDTO taskDTO)
-        throws URISyntaxException {
+    public ResponseEntity<TaskDTO> updateTask(@PathVariable(value = "id", required = false) final UUID id, @RequestBody TaskDTO taskDTO) {
         LOG.debug("REST request to update Task : {}, {}", id, taskDTO);
         if (taskDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
         if (!Objects.equals(id, taskDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
         if (!taskRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
+            throw NotFoundAlertException.idnotfound(ENTITY_NAME);
         }
 
         taskDTO = taskService.update(taskDTO);
@@ -105,31 +118,46 @@ public class TaskResource {
      * or with status {@code 400 (Bad Request)} if the taskDTO is not valid,
      * or with status {@code 404 (Not Found)} if the taskDTO is not found,
      * or with status {@code 500 (Internal Server Error)} if the taskDTO couldn't be updated.
-     * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
     public ResponseEntity<TaskDTO> partialUpdateTask(
         @PathVariable(value = "id", required = false) final UUID id,
-        @RequestBody TaskDTO taskDTO
-    ) throws URISyntaxException {
-        LOG.debug("REST request to partial update Task partially : {}, {}", id, taskDTO);
-        if (taskDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+        @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @io.swagger.v3.oas.annotations.media.Content(
+                schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = TaskDTO.class)
+            )
+        ) @RequestBody ObjectNode taskDTO
+    ) {
+        LOG.debug("REST request to partially update Task : {}, {}", id, taskDTO);
+        var idNode = taskDTO.remove("id");
+        if (idNode == null || idNode.isNull()) {
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
-        if (!Objects.equals(id, taskDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+        if (!idNode.isString()) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
+        }
+        if (!id.toString().equalsIgnoreCase(idNode.stringValue())) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
-        if (!taskRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
-        }
-
-        Optional<TaskDTO> result = taskService.partialUpdate(taskDTO);
-
-        return ResponseUtil.wrapOrNotFound(
-            result,
-            HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, taskDTO.getId().toString())
-        );
+        return taskService
+            .findOne(id)
+            .map(existingTask -> {
+                try {
+                    em.clear();
+                    existingTask = this.om.readerForUpdating(existingTask).readValue(taskDTO);
+                    return existingTask;
+                } catch (JacksonException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid task", e);
+                }
+            })
+            .map(taskService::update)
+            .map(res ->
+                ResponseEntity.ok()
+                    .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, res.getId().toString()))
+                    .body(res)
+            )
+            .orElseThrow(() -> NotFoundAlertException.idnotfound(ENTITY_NAME));
     }
 
     /**
@@ -141,13 +169,14 @@ public class TaskResource {
     @GetMapping("")
     public ResponseEntity<List<TaskDTO>> getAllTasks(@org.springdoc.core.annotations.ParameterObject Pageable pageable) {
         LOG.debug("REST request to get a page of Tasks");
+        SortValidator.checkSortable(Task.class, pageable.getSort(), ENTITY_NAME);
         Page<TaskDTO> page = taskService.findAll(pageable);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
 
     /**
-     * {@code GET  /tasks/:id} : get the "id" task.
+     * {@code GET  /tasks/:id} : get the task of the id.
      *
      * @param id the id of the taskDTO to retrieve.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the taskDTO, or with status {@code 404 (Not Found)}.
@@ -160,7 +189,7 @@ public class TaskResource {
     }
 
     /**
-     * {@code DELETE  /tasks/:id} : delete the "id" task.
+     * {@code DELETE  /tasks/:id} : delete the task of the id.
      *
      * @param id the id of the taskDTO to delete.
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.

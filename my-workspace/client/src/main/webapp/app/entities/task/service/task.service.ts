@@ -1,16 +1,14 @@
 import { HttpClient, HttpResponse, httpResource } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { ApplicationConfigService } from 'app/core/config/application-config.service';
-import { createRequestOption } from 'app/core/request/request-util';
-import { isPresent } from 'app/core/util/operators';
-import { ITask, NewTask } from '../task.model';
+import { serverApiUrl } from 'app/config';
+import { createRequestOption } from 'app/core/request';
+import { entityUrl } from 'app/shared/jhipster/entity-url';
+import { ITask, NewTask, TaskKey } from '../task.model';
 
-export type PartialUpdateTask = Partial<ITask> & Pick<ITask, 'id'>;
-
-@Injectable()
+@Service()
 export class TasksService {
   readonly tasksParams = signal<Record<string, string | number | boolean | readonly (string | number | boolean)[]> | undefined>(undefined);
   readonly tasksResource = httpResource<ITask[]>(() => {
@@ -25,11 +23,10 @@ export class TasksService {
    * In case of error while fetching the tasks, the signal is set to an empty array.
    */
   readonly tasks = computed(() => (this.tasksResource.hasValue() ? this.tasksResource.value() : []));
-  protected readonly applicationConfigService = inject(ApplicationConfigService);
-  protected readonly resourceUrl = this.applicationConfigService.getEndpointFor('api/tasks');
+  protected readonly resourceUrl = `${serverApiUrl}api/tasks`;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class TaskService extends TasksService {
   protected readonly http = inject(HttpClient);
 
@@ -38,15 +35,11 @@ export class TaskService extends TasksService {
   }
 
   update(task: ITask): Observable<ITask> {
-    return this.http.put<ITask>(`${this.resourceUrl}/${encodeURIComponent(this.getTaskIdentifier(task))}`, task);
-  }
-
-  partialUpdate(task: PartialUpdateTask): Observable<ITask> {
-    return this.http.patch<ITask>(`${this.resourceUrl}/${encodeURIComponent(this.getTaskIdentifier(task))}`, task);
+    return this.http.put<ITask>(entityUrl(this.resourceUrl, this.getTaskIdentifier(task)), task);
   }
 
   find(id: string): Observable<ITask> {
-    return this.http.get<ITask>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.get<ITask>(entityUrl(this.resourceUrl, id));
   }
 
   query(req?: any): Observable<HttpResponse<ITask[]>> {
@@ -55,22 +48,19 @@ export class TaskService extends TasksService {
   }
 
   delete(id: string): Observable<undefined> {
-    return this.http.delete<undefined>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.delete<undefined>(entityUrl(this.resourceUrl, id));
   }
 
-  getTaskIdentifier(task: Pick<ITask, 'id'>): string {
+  getTaskIdentifier(task: TaskKey): string {
     return task.id;
   }
 
-  compareTask(o1: Pick<ITask, 'id'> | null, o2: Pick<ITask, 'id'> | null): boolean {
+  compareTask(o1: TaskKey | null, o2: TaskKey | null): boolean {
     return o1 && o2 ? this.getTaskIdentifier(o1) === this.getTaskIdentifier(o2) : o1 === o2;
   }
 
-  addTaskToCollectionIfMissing<Type extends Pick<ITask, 'id'>>(
-    taskCollection: Type[],
-    ...tasksToCheck: (Type | null | undefined)[]
-  ): Type[] {
-    const tasks: Type[] = tasksToCheck.filter(isPresent);
+  addTaskToCollectionIfMissing<Type extends TaskKey>(taskCollection: Type[], ...tasksToCheck: (Type | null | undefined)[]): Type[] {
+    const tasks: Type[] = tasksToCheck.filter(taskItem => taskItem !== null && taskItem !== undefined);
     if (tasks.length > 0) {
       const taskCollectionIdentifiers = taskCollection.map(taskItem => this.getTaskIdentifier(taskItem));
       const tasksToAdd = tasks.filter(taskItem => {

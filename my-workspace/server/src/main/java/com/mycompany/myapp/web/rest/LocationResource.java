@@ -1,9 +1,12 @@
 package com.mycompany.myapp.web.rest;
 
+import com.mycompany.myapp.domain.Location;
 import com.mycompany.myapp.repository.LocationRepository;
 import com.mycompany.myapp.service.LocationService;
 import com.mycompany.myapp.service.dto.LocationDTO;
 import com.mycompany.myapp.web.rest.errors.BadRequestAlertException;
+import com.mycompany.myapp.web.rest.errors.NotFoundAlertException;
+import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -19,10 +22,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tech.jhipster.web.util.HeaderUtil;
 import tech.jhipster.web.util.PaginationUtil;
 import tech.jhipster.web.util.ResponseUtil;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * REST controller for managing {@link com.mycompany.myapp.domain.Location}.
@@ -42,23 +49,29 @@ public class LocationResource {
 
     private final LocationRepository locationRepository;
 
-    public LocationResource(LocationService locationService, LocationRepository locationRepository) {
+    private final ObjectMapper om;
+
+    private final EntityManager em;
+
+    public LocationResource(LocationService locationService, LocationRepository locationRepository, ObjectMapper om, EntityManager em) {
         this.locationService = locationService;
         this.locationRepository = locationRepository;
+        this.om = om;
+        this.em = em;
     }
 
     /**
      * {@code POST  /locations} : Create a new location.
      *
      * @param locationDTO the locationDTO to create.
-     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new locationDTO, or with status {@code 400 (Bad Request)} if the location has already an ID.
+     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new locationDTO, or with status {@code 400 (Bad Request)} if the location already has an ID.
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
     public ResponseEntity<LocationDTO> createLocation(@RequestBody LocationDTO locationDTO) throws URISyntaxException {
         LOG.debug("REST request to save Location : {}", locationDTO);
         if (locationDTO.getId() != null) {
-            throw new BadRequestAlertException("A new location cannot already have an ID", ENTITY_NAME, "idexists");
+            throw BadRequestAlertException.idexists(ENTITY_NAME);
         }
         locationDTO = locationService.save(locationDTO);
         return ResponseEntity.created(new URI("/api/locations/" + locationDTO.getId()))
@@ -73,24 +86,24 @@ public class LocationResource {
      * @param locationDTO the locationDTO to update.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated locationDTO,
      * or with status {@code 400 (Bad Request)} if the locationDTO is not valid,
+     * or with status {@code 404 (Not Found)} if the locationDTO is not found,
      * or with status {@code 500 (Internal Server Error)} if the locationDTO couldn't be updated.
-     * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
     public ResponseEntity<LocationDTO> updateLocation(
         @PathVariable(value = "id", required = false) final UUID id,
         @RequestBody LocationDTO locationDTO
-    ) throws URISyntaxException {
+    ) {
         LOG.debug("REST request to update Location : {}, {}", id, locationDTO);
         if (locationDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
         if (!Objects.equals(id, locationDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
         if (!locationRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
+            throw NotFoundAlertException.idnotfound(ENTITY_NAME);
         }
 
         locationDTO = locationService.update(locationDTO);
@@ -108,31 +121,46 @@ public class LocationResource {
      * or with status {@code 400 (Bad Request)} if the locationDTO is not valid,
      * or with status {@code 404 (Not Found)} if the locationDTO is not found,
      * or with status {@code 500 (Internal Server Error)} if the locationDTO couldn't be updated.
-     * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
     public ResponseEntity<LocationDTO> partialUpdateLocation(
         @PathVariable(value = "id", required = false) final UUID id,
-        @RequestBody LocationDTO locationDTO
-    ) throws URISyntaxException {
-        LOG.debug("REST request to partial update Location partially : {}, {}", id, locationDTO);
-        if (locationDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+        @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @io.swagger.v3.oas.annotations.media.Content(
+                schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = LocationDTO.class)
+            )
+        ) @RequestBody ObjectNode locationDTO
+    ) {
+        LOG.debug("REST request to partially update Location : {}, {}", id, locationDTO);
+        var idNode = locationDTO.remove("id");
+        if (idNode == null || idNode.isNull()) {
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
-        if (!Objects.equals(id, locationDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+        if (!idNode.isString()) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
+        }
+        if (!id.toString().equalsIgnoreCase(idNode.stringValue())) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
-        if (!locationRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
-        }
-
-        Optional<LocationDTO> result = locationService.partialUpdate(locationDTO);
-
-        return ResponseUtil.wrapOrNotFound(
-            result,
-            HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, locationDTO.getId().toString())
-        );
+        return locationService
+            .findOne(id)
+            .map(existingLocation -> {
+                try {
+                    em.clear();
+                    existingLocation = this.om.readerForUpdating(existingLocation).readValue(locationDTO);
+                    return existingLocation;
+                } catch (JacksonException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid location", e);
+                }
+            })
+            .map(locationService::update)
+            .map(res ->
+                ResponseEntity.ok()
+                    .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, res.getId().toString()))
+                    .body(res)
+            )
+            .orElseThrow(() -> NotFoundAlertException.idnotfound(ENTITY_NAME));
     }
 
     /**
@@ -147,18 +175,19 @@ public class LocationResource {
         @org.springdoc.core.annotations.ParameterObject Pageable pageable,
         @RequestParam(name = "filter", required = false) String filter
     ) {
-        if ("department-is-null".equals(filter)) {
-            LOG.debug("REST request to get all Locations where department is null");
-            return new ResponseEntity<>(locationService.findAllWhereDepartmentIsNull(), HttpStatus.OK);
+        if ("departmentaslocation-is-null".equals(filter)) {
+            LOG.debug("REST request to get all Locations where departmentAsLocation is null");
+            return new ResponseEntity<>(locationService.findAllWhereDepartmentAsLocationIsNull(), HttpStatus.OK);
         }
         LOG.debug("REST request to get a page of Locations");
+        SortValidator.checkSortable(Location.class, pageable.getSort(), ENTITY_NAME);
         Page<LocationDTO> page = locationService.findAll(pageable);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
 
     /**
-     * {@code GET  /locations/:id} : get the "id" location.
+     * {@code GET  /locations/:id} : get the location of the id.
      *
      * @param id the id of the locationDTO to retrieve.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the locationDTO, or with status {@code 404 (Not Found)}.
@@ -171,7 +200,7 @@ public class LocationResource {
     }
 
     /**
-     * {@code DELETE  /locations/:id} : delete the "id" location.
+     * {@code DELETE  /locations/:id} : delete the location of the id.
      *
      * @param id the id of the locationDTO to delete.
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.

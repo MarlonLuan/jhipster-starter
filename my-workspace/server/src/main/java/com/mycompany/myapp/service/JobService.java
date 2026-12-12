@@ -28,14 +28,6 @@ public interface JobService {
     JobDTO update(JobDTO jobDTO);
 
     /**
-     * Partially updates a job.
-     *
-     * @param jobDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<JobDTO> partialUpdate(JobDTO jobDTO);
-
-    /**
      * Get all the jobs.
      *
      * @param pageable the pagination information.
@@ -44,11 +36,11 @@ public interface JobService {
     Page<JobDTO> findAll(Pageable pageable);
 
     /**
-     * Get all the JobDTO where JobHistory is {@code null}.
+     * Get all the JobDTO where JobHistoryAsJob is {@code null}.
      *
      * @return the {@link List} of entities.
      */
-    List<JobDTO> findAllWhereJobHistoryIsNull();
+    List<JobDTO> findAllWhereJobHistoryAsJobIsNull();
 
     /**
      * Get all the jobs with eager load of many-to-many relationships.

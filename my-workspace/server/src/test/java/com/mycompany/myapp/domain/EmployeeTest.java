@@ -7,7 +7,7 @@ import static com.mycompany.myapp.domain.JobHistoryTestSamples.*;
 import static com.mycompany.myapp.domain.JobTestSamples.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.mycompany.myapp.web.rest.TestUtil;
+import com.mycompany.myapp.test.util.TestUtil;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -75,16 +75,16 @@ class EmployeeTest {
     }
 
     @Test
-    void jobHistoryTest() {
+    void jobHistoryAsEmployeeTest() {
         Employee employee = getEmployeeRandomSampleGenerator();
         JobHistory jobHistoryBack = getJobHistoryRandomSampleGenerator();
 
-        employee.setJobHistory(jobHistoryBack);
-        assertThat(employee.getJobHistory()).isEqualTo(jobHistoryBack);
+        employee.setJobHistoryAsEmployee(jobHistoryBack);
+        assertThat(employee.getJobHistoryAsEmployee()).isEqualTo(jobHistoryBack);
         assertThat(jobHistoryBack.getEmployee()).isEqualTo(employee);
 
-        employee.jobHistory(null);
-        assertThat(employee.getJobHistory()).isNull();
+        employee.jobHistoryAsEmployee(null);
+        assertThat(employee.getJobHistoryAsEmployee()).isNull();
         assertThat(jobHistoryBack.getEmployee()).isNull();
     }
 }

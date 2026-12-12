@@ -34,14 +34,14 @@ public class Location implements Serializable {
     @Column(name = "state_province")
     private String stateProvince;
 
-    @JsonIgnoreProperties(value = { "region", "location" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "region", "locationAsCountry" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(unique = true)
     private Country country;
 
-    @JsonIgnoreProperties(value = { "location", "employees", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "location", "employees", "jobHistoryAsDepartment" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "location")
-    private Department department;
+    private Department departmentAsLocation;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -123,22 +123,22 @@ public class Location implements Serializable {
         return this;
     }
 
-    public Department getDepartment() {
-        return this.department;
+    public Department getDepartmentAsLocation() {
+        return this.departmentAsLocation;
     }
 
-    public void setDepartment(Department department) {
-        if (this.department != null) {
-            this.department.setLocation(null);
+    public void setDepartmentAsLocation(Department department) {
+        if (this.departmentAsLocation != null) {
+            this.departmentAsLocation.setLocation(null);
         }
         if (department != null) {
             department.setLocation(this);
         }
-        this.department = department;
+        this.departmentAsLocation = department;
     }
 
-    public Location department(Department department) {
-        this.setDepartment(department);
+    public Location departmentAsLocation(Department department) {
+        this.setDepartmentAsLocation(department);
         return this;
     }
 
@@ -149,10 +149,7 @@ public class Location implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Location)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Location) o).getId());
+        return o instanceof Location other && getId() != null && getId().equals(other.getId());
     }
 
     @Override
