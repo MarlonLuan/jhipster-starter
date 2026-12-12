@@ -46,7 +46,7 @@ public class JhipsterApp {
             activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)
         ) {
             LOG.error(
-                "You have misconfigured your application! It should not run " + "with both the 'dev' and 'prod' profiles at the same time."
+                "You have misconfigured your application! It should not run with both the 'dev' and 'prod' profiles at the same time."
             );
         }
         if (
@@ -54,7 +54,7 @@ public class JhipsterApp {
             activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_CLOUD)
         ) {
             LOG.error(
-                "You have misconfigured your application! It should not " + "run with both the 'dev' and 'cloud' profiles at the same time."
+                "You have misconfigured your application! It should not run with both the 'dev' and 'cloud' profiles at the same time."
             );
         }
     }

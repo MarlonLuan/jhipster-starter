@@ -10,4 +10,7 @@ export interface IJob {
   employee?: Pick<IEmployee, 'id'> | null;
 }
 
+// The fields of the id of the job, which identify it.
+export type JobKey = Pick<IJob, 'id'>;
+
 export type NewJob = Omit<IJob, 'id'> & { id: null };

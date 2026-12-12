@@ -32,7 +32,7 @@ public class Task implements Serializable {
     private String description;
 
     @ManyToMany(fetch = FetchType.LAZY, mappedBy = "tasks")
-    @JsonIgnoreProperties(value = { "tasks", "employee", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "tasks", "employee", "jobHistoryAsJob" }, allowSetters = true)
     private Set<Job> jobs = new HashSet<>();
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
@@ -114,10 +114,7 @@ public class Task implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Task)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Task) o).getId());
+        return o instanceof Task other && getId() != null && getId().equals(other.getId());
     }
 
     @Override

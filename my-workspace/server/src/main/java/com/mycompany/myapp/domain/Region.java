@@ -25,9 +25,9 @@ public class Region implements Serializable {
     @Column(name = "region_name")
     private String regionName;
 
-    @JsonIgnoreProperties(value = { "region", "location" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "region", "locationAsCountry" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "region")
-    private Country country;
+    private Country countryAsRegion;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -57,22 +57,22 @@ public class Region implements Serializable {
         this.regionName = regionName;
     }
 
-    public Country getCountry() {
-        return this.country;
+    public Country getCountryAsRegion() {
+        return this.countryAsRegion;
     }
 
-    public void setCountry(Country country) {
-        if (this.country != null) {
-            this.country.setRegion(null);
+    public void setCountryAsRegion(Country country) {
+        if (this.countryAsRegion != null) {
+            this.countryAsRegion.setRegion(null);
         }
         if (country != null) {
             country.setRegion(this);
         }
-        this.country = country;
+        this.countryAsRegion = country;
     }
 
-    public Region country(Country country) {
-        this.setCountry(country);
+    public Region countryAsRegion(Country country) {
+        this.setCountryAsRegion(country);
         return this;
     }
 
@@ -83,10 +83,7 @@ public class Region implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Region)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Region) o).getId());
+        return o instanceof Region other && getId() != null && getId().equals(other.getId());
     }
 
     @Override

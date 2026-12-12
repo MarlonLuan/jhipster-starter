@@ -1,15 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { IEmployee } from '../employee.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../employee.test-samples';
 
-import { EmployeeService, RestEmployee } from './employee.service';
+import { EmployeeService, EmployeesService } from './employee.service';
 
-const requireRestSample: RestEmployee = {
+const requireRestSample: IEmployee = {
   ...sampleWithRequiredData,
-  hireDate: sampleWithRequiredData.hireDate?.toJSON(),
 };
 
 describe('Employee Service', () => {
@@ -31,11 +30,18 @@ describe('Employee Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('004a716c-7d58-420f-b029-f644967e1d69').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
+    });
+
+    it('should send the key of the employee as the segments of its url', () => {
+      service.find('004a716c-7d58-420f-b029-f644967e1d69').subscribe();
+
+      const req = httpMock.expectOne({ method: 'GET' });
+      expect(req.request.url).toContain('004a716c-7d58-420f-b029-f644967e1d69');
     });
 
     it('should create a Employee', () => {
@@ -62,18 +68,6 @@ describe('Employee Service', () => {
       expect(expectedResult).toMatchObject(expected);
     });
 
-    it('should partial update a Employee', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
     it('should return a list of Employee', () => {
       const returnedFromService = { ...requireRestSample };
 
@@ -83,12 +77,11 @@ describe('Employee Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Employee', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('004a716c-7d58-420f-b029-f644967e1d69').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -155,7 +148,7 @@ describe('Employee Service', () => {
 
         const compareResult = service.compareEmployee(entity1, entity2);
 
-        expect(compareResult).toEqual(true);
+        expect(compareResult).toBe(true);
       });
 
       it('should return false if one entity is null', () => {
@@ -165,8 +158,8 @@ describe('Employee Service', () => {
         const compareResult1 = service.compareEmployee(entity1, entity2);
         const compareResult2 = service.compareEmployee(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
       it('should return false if primaryKey differs', () => {
@@ -176,19 +169,34 @@ describe('Employee Service', () => {
         const compareResult1 = service.compareEmployee(entity1, entity2);
         const compareResult2 = service.compareEmployee(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: '004a716c-7d58-420f-b029-f644967e1d69' };
         const entity2 = { id: '004a716c-7d58-420f-b029-f644967e1d69' };
 
         const compareResult1 = service.compareEmployee(entity1, entity2);
         const compareResult2 = service.compareEmployee(entity2, entity1);
 
-        expect(compareResult1).toEqual(true);
-        expect(compareResult2).toEqual(true);
+        expect(compareResult1).toBe(true);
+        expect(compareResult2).toBe(true);
+      });
+    });
+  });
+
+  describe('EmployeesService', () => {
+    it('should list the employees of the params', async () => {
+      const employeesService = TestBed.inject(EmployeesService);
+      employeesService.employeesParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(employeesService.employees()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

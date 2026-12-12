@@ -1,9 +1,12 @@
 package com.mycompany.myapp.web.rest;
 
+import com.mycompany.myapp.domain.Region;
 import com.mycompany.myapp.repository.RegionRepository;
 import com.mycompany.myapp.service.RegionService;
 import com.mycompany.myapp.service.dto.RegionDTO;
 import com.mycompany.myapp.web.rest.errors.BadRequestAlertException;
+import com.mycompany.myapp.web.rest.errors.NotFoundAlertException;
+import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -19,10 +22,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import tech.jhipster.web.util.HeaderUtil;
 import tech.jhipster.web.util.PaginationUtil;
 import tech.jhipster.web.util.ResponseUtil;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * REST controller for managing {@link com.mycompany.myapp.domain.Region}.
@@ -42,23 +49,29 @@ public class RegionResource {
 
     private final RegionRepository regionRepository;
 
-    public RegionResource(RegionService regionService, RegionRepository regionRepository) {
+    private final ObjectMapper om;
+
+    private final EntityManager em;
+
+    public RegionResource(RegionService regionService, RegionRepository regionRepository, ObjectMapper om, EntityManager em) {
         this.regionService = regionService;
         this.regionRepository = regionRepository;
+        this.om = om;
+        this.em = em;
     }
 
     /**
      * {@code POST  /regions} : Create a new region.
      *
      * @param regionDTO the regionDTO to create.
-     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new regionDTO, or with status {@code 400 (Bad Request)} if the region has already an ID.
+     * @return the {@link ResponseEntity} with status {@code 201 (Created)} and with body the new regionDTO, or with status {@code 400 (Bad Request)} if the region already has an ID.
      * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PostMapping("")
     public ResponseEntity<RegionDTO> createRegion(@RequestBody RegionDTO regionDTO) throws URISyntaxException {
         LOG.debug("REST request to save Region : {}", regionDTO);
         if (regionDTO.getId() != null) {
-            throw new BadRequestAlertException("A new region cannot already have an ID", ENTITY_NAME, "idexists");
+            throw BadRequestAlertException.idexists(ENTITY_NAME);
         }
         regionDTO = regionService.save(regionDTO);
         return ResponseEntity.created(new URI("/api/regions/" + regionDTO.getId()))
@@ -73,24 +86,24 @@ public class RegionResource {
      * @param regionDTO the regionDTO to update.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the updated regionDTO,
      * or with status {@code 400 (Bad Request)} if the regionDTO is not valid,
+     * or with status {@code 404 (Not Found)} if the regionDTO is not found,
      * or with status {@code 500 (Internal Server Error)} if the regionDTO couldn't be updated.
-     * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PutMapping("/{id}")
     public ResponseEntity<RegionDTO> updateRegion(
         @PathVariable(value = "id", required = false) final UUID id,
         @RequestBody RegionDTO regionDTO
-    ) throws URISyntaxException {
+    ) {
         LOG.debug("REST request to update Region : {}, {}", id, regionDTO);
         if (regionDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
         if (!Objects.equals(id, regionDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
         if (!regionRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
+            throw NotFoundAlertException.idnotfound(ENTITY_NAME);
         }
 
         regionDTO = regionService.update(regionDTO);
@@ -108,31 +121,46 @@ public class RegionResource {
      * or with status {@code 400 (Bad Request)} if the regionDTO is not valid,
      * or with status {@code 404 (Not Found)} if the regionDTO is not found,
      * or with status {@code 500 (Internal Server Error)} if the regionDTO couldn't be updated.
-     * @throws URISyntaxException if the Location URI syntax is incorrect.
      */
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
     public ResponseEntity<RegionDTO> partialUpdateRegion(
         @PathVariable(value = "id", required = false) final UUID id,
-        @RequestBody RegionDTO regionDTO
-    ) throws URISyntaxException {
-        LOG.debug("REST request to partial update Region partially : {}, {}", id, regionDTO);
-        if (regionDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+        @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @io.swagger.v3.oas.annotations.media.Content(
+                schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = RegionDTO.class)
+            )
+        ) @RequestBody ObjectNode regionDTO
+    ) {
+        LOG.debug("REST request to partially update Region : {}, {}", id, regionDTO);
+        var idNode = regionDTO.remove("id");
+        if (idNode == null || idNode.isNull()) {
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
-        if (!Objects.equals(id, regionDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+        if (!idNode.isString()) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
+        }
+        if (!id.toString().equalsIgnoreCase(idNode.stringValue())) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
-        if (!regionRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
-        }
-
-        Optional<RegionDTO> result = regionService.partialUpdate(regionDTO);
-
-        return ResponseUtil.wrapOrNotFound(
-            result,
-            HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, regionDTO.getId().toString())
-        );
+        return regionService
+            .findOne(id)
+            .map(existingRegion -> {
+                try {
+                    em.clear();
+                    existingRegion = this.om.readerForUpdating(existingRegion).readValue(regionDTO);
+                    return existingRegion;
+                } catch (JacksonException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid region", e);
+                }
+            })
+            .map(regionService::update)
+            .map(res ->
+                ResponseEntity.ok()
+                    .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, res.getId().toString()))
+                    .body(res)
+            )
+            .orElseThrow(() -> NotFoundAlertException.idnotfound(ENTITY_NAME));
     }
 
     /**
@@ -147,18 +175,19 @@ public class RegionResource {
         @org.springdoc.core.annotations.ParameterObject Pageable pageable,
         @RequestParam(name = "filter", required = false) String filter
     ) {
-        if ("country-is-null".equals(filter)) {
-            LOG.debug("REST request to get all Regions where country is null");
-            return new ResponseEntity<>(regionService.findAllWhereCountryIsNull(), HttpStatus.OK);
+        if ("countryasregion-is-null".equals(filter)) {
+            LOG.debug("REST request to get all Regions where countryAsRegion is null");
+            return new ResponseEntity<>(regionService.findAllWhereCountryAsRegionIsNull(), HttpStatus.OK);
         }
         LOG.debug("REST request to get a page of Regions");
+        SortValidator.checkSortable(Region.class, pageable.getSort(), ENTITY_NAME);
         Page<RegionDTO> page = regionService.findAll(pageable);
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(ServletUriComponentsBuilder.fromCurrentRequest(), page);
         return ResponseEntity.ok().headers(headers).body(page.getContent());
     }
 
     /**
-     * {@code GET  /regions/:id} : get the "id" region.
+     * {@code GET  /regions/:id} : get the region of the id.
      *
      * @param id the id of the regionDTO to retrieve.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the regionDTO, or with status {@code 404 (Not Found)}.
@@ -171,7 +200,7 @@ public class RegionResource {
     }
 
     /**
-     * {@code DELETE  /regions/:id} : delete the "id" region.
+     * {@code DELETE  /regions/:id} : delete the region of the id.
      *
      * @param id the id of the regionDTO to delete.
      * @return the {@link ResponseEntity} with status {@code 204 (NO_CONTENT)}.

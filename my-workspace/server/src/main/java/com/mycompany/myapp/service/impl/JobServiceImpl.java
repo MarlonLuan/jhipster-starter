@@ -27,9 +27,9 @@ public class JobServiceImpl implements JobService {
 
     private static final Logger LOG = LoggerFactory.getLogger(JobServiceImpl.class);
 
-    private final JobRepository jobRepository;
+    protected final JobRepository jobRepository;
 
-    private final JobMapper jobMapper;
+    protected final JobMapper jobMapper;
 
     public JobServiceImpl(JobRepository jobRepository, JobMapper jobMapper) {
         this.jobRepository = jobRepository;
@@ -53,21 +53,6 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    public Optional<JobDTO> partialUpdate(JobDTO jobDTO) {
-        LOG.debug("Request to partially update Job : {}", jobDTO);
-
-        return jobRepository
-            .findById(jobDTO.getId())
-            .map(existingJob -> {
-                jobMapper.partialUpdate(existingJob, jobDTO);
-
-                return existingJob;
-            })
-            .map(jobRepository::save)
-            .map(jobMapper::toDto);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Page<JobDTO> findAll(Pageable pageable) {
         LOG.debug("Request to get all Jobs");
@@ -79,14 +64,14 @@ public class JobServiceImpl implements JobService {
     }
 
     /**
-     *  Get all the jobs where JobHistory is {@code null}.
+     *  Get all the jobs where JobHistoryAsJob is {@code null}.
      *  @return the list of entities.
      */
     @Transactional(readOnly = true)
-    public List<JobDTO> findAllWhereJobHistoryIsNull() {
-        LOG.debug("Request to get all jobs where JobHistory is null");
+    public List<JobDTO> findAllWhereJobHistoryAsJobIsNull() {
+        LOG.debug("Request to get all jobs where JobHistoryAsJob is null");
         return StreamSupport.stream(jobRepository.findAll().spliterator(), false)
-            .filter(job -> job.getJobHistory() == null)
+            .filter(job -> job.getJobHistoryAsJob() == null)
             .map(jobMapper::toDto)
             .collect(Collectors.toCollection(LinkedList::new));
     }

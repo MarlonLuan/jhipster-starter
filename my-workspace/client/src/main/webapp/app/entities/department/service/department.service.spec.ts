@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { IDepartment } from '../department.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../department.test-samples';
 
-import { DepartmentService } from './department.service';
+import { DepartmentService, DepartmentsService } from './department.service';
 
 const requireRestSample: IDepartment = {
   ...sampleWithRequiredData,
@@ -30,11 +30,18 @@ describe('Department Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('e72f1487-bf87-4c47-8e97-2cce52db762d').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
+    });
+
+    it('should send the key of the department as the segments of its url', () => {
+      service.find('e72f1487-bf87-4c47-8e97-2cce52db762d').subscribe();
+
+      const req = httpMock.expectOne({ method: 'GET' });
+      expect(req.request.url).toContain('e72f1487-bf87-4c47-8e97-2cce52db762d');
     });
 
     it('should create a Department', () => {
@@ -61,18 +68,6 @@ describe('Department Service', () => {
       expect(expectedResult).toMatchObject(expected);
     });
 
-    it('should partial update a Department', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
     it('should return a list of Department', () => {
       const returnedFromService = { ...requireRestSample };
 
@@ -82,12 +77,11 @@ describe('Department Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Department', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('e72f1487-bf87-4c47-8e97-2cce52db762d').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -154,7 +148,7 @@ describe('Department Service', () => {
 
         const compareResult = service.compareDepartment(entity1, entity2);
 
-        expect(compareResult).toEqual(true);
+        expect(compareResult).toBe(true);
       });
 
       it('should return false if one entity is null', () => {
@@ -164,8 +158,8 @@ describe('Department Service', () => {
         const compareResult1 = service.compareDepartment(entity1, entity2);
         const compareResult2 = service.compareDepartment(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
       it('should return false if primaryKey differs', () => {
@@ -175,19 +169,34 @@ describe('Department Service', () => {
         const compareResult1 = service.compareDepartment(entity1, entity2);
         const compareResult2 = service.compareDepartment(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: 'e72f1487-bf87-4c47-8e97-2cce52db762d' };
         const entity2 = { id: 'e72f1487-bf87-4c47-8e97-2cce52db762d' };
 
         const compareResult1 = service.compareDepartment(entity1, entity2);
         const compareResult2 = service.compareDepartment(entity2, entity1);
 
-        expect(compareResult1).toEqual(true);
-        expect(compareResult2).toEqual(true);
+        expect(compareResult1).toBe(true);
+        expect(compareResult2).toBe(true);
+      });
+    });
+  });
+
+  describe('DepartmentsService', () => {
+    it('should list the departments of the params', async () => {
+      const departmentsService = TestBed.inject(DepartmentsService);
+      departmentsService.departmentsParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(departmentsService.departments()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

@@ -27,9 +27,9 @@ public class CountryServiceImpl implements CountryService {
 
     private static final Logger LOG = LoggerFactory.getLogger(CountryServiceImpl.class);
 
-    private final CountryRepository countryRepository;
+    protected final CountryRepository countryRepository;
 
-    private final CountryMapper countryMapper;
+    protected final CountryMapper countryMapper;
 
     public CountryServiceImpl(CountryRepository countryRepository, CountryMapper countryMapper) {
         this.countryRepository = countryRepository;
@@ -53,21 +53,6 @@ public class CountryServiceImpl implements CountryService {
     }
 
     @Override
-    public Optional<CountryDTO> partialUpdate(CountryDTO countryDTO) {
-        LOG.debug("Request to partially update Country : {}", countryDTO);
-
-        return countryRepository
-            .findById(countryDTO.getId())
-            .map(existingCountry -> {
-                countryMapper.partialUpdate(existingCountry, countryDTO);
-
-                return existingCountry;
-            })
-            .map(countryRepository::save)
-            .map(countryMapper::toDto);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Page<CountryDTO> findAll(Pageable pageable) {
         LOG.debug("Request to get all Countries");
@@ -75,14 +60,14 @@ public class CountryServiceImpl implements CountryService {
     }
 
     /**
-     *  Get all the countries where Location is {@code null}.
+     *  Get all the countries where LocationAsCountry is {@code null}.
      *  @return the list of entities.
      */
     @Transactional(readOnly = true)
-    public List<CountryDTO> findAllWhereLocationIsNull() {
-        LOG.debug("Request to get all countries where Location is null");
+    public List<CountryDTO> findAllWhereLocationAsCountryIsNull() {
+        LOG.debug("Request to get all countries where LocationAsCountry is null");
         return StreamSupport.stream(countryRepository.findAll().spliterator(), false)
-            .filter(country -> country.getLocation() == null)
+            .filter(country -> country.getLocationAsCountry() == null)
             .map(countryMapper::toDto)
             .collect(Collectors.toCollection(LinkedList::new));
     }

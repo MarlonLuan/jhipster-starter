@@ -1,14 +1,14 @@
 package com.mycompany.myapp.web.rest;
 
 import static com.mycompany.myapp.domain.TaskAsserts.*;
-import static com.mycompany.myapp.web.rest.TestUtil.createUpdateProxyForBean;
+import static com.mycompany.myapp.test.util.TestUtil.convertObjectToPartialUpdateBody;
+import static com.mycompany.myapp.test.util.TestUtil.createUpdateProxyForBean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mycompany.myapp.IntegrationTest;
 import com.mycompany.myapp.domain.Task;
 import com.mycompany.myapp.repository.TaskRepository;
@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Integration tests for the {@link TaskResource} REST controller.
@@ -34,11 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
 @WithMockUser
 class TaskResourceIT {
 
-    private static final String DEFAULT_TITLE = "AAAAAAAAAA";
-    private static final String UPDATED_TITLE = "BBBBBBBBBB";
+    private static final String DEFAULT_TITLE = "really devise after";
+    private static final String UPDATED_TITLE = "anti till finally";
 
-    private static final String DEFAULT_DESCRIPTION = "AAAAAAAAAA";
-    private static final String UPDATED_DESCRIPTION = "BBBBBBBBBB";
+    private static final String DEFAULT_DESCRIPTION = "especially";
+    private static final String UPDATED_DESCRIPTION = "except thankfully";
 
     private static final String ENTITY_API_URL = "/api/tasks";
     private static final String ENTITY_API_URL_ID = ENTITY_API_URL + "/{id}";
@@ -64,7 +65,7 @@ class TaskResourceIT {
 
     /**
      * Create an entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -74,7 +75,7 @@ class TaskResourceIT {
 
     /**
      * Create an updated entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -139,6 +140,26 @@ class TaskResourceIT {
 
     @Test
     @Transactional
+    void patchTaskWithUpperCaseId() throws Exception {
+        // Initialize the database
+        insertedTask = taskRepository.saveAndFlush(task);
+
+        // A UUID is the same whatever the case of its letters
+        var patchJson = om.createObjectNode();
+        patchJson.put("id", insertedTask.getId().toString().toUpperCase());
+
+        restTaskMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedTask.getId())
+                    .with(csrf())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional
     void getAllTasks() throws Exception {
         // Initialize the database
         insertedTask = taskRepository.saveAndFlush(task);
@@ -151,6 +172,15 @@ class TaskResourceIT {
             .andExpect(jsonPath("$.[*].id").value(hasItem(task.getId().toString())))
             .andExpect(jsonPath("$.[*].title").value(hasItem(DEFAULT_TITLE)))
             .andExpect(jsonPath("$.[*].description").value(hasItem(DEFAULT_DESCRIPTION)));
+    }
+
+    @Test
+    @Transactional
+    void getAllTasksSortedByWhatIsNotAProperty() throws Exception {
+        restTaskMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
     }
 
     @Test
@@ -214,7 +244,7 @@ class TaskResourceIT {
         // Create the Task
         TaskDTO taskDTO = taskMapper.toDto(task);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restTaskMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, taskDTO.getId())
@@ -222,7 +252,7 @@ class TaskResourceIT {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(om.writeValueAsBytes(taskDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the Task in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -237,7 +267,7 @@ class TaskResourceIT {
         // Create the Task
         TaskDTO taskDTO = taskMapper.toDto(task);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restTaskMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -260,7 +290,7 @@ class TaskResourceIT {
         // Create the Task
         TaskDTO taskDTO = taskMapper.toDto(task);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restTaskMockMvc
             .perform(put(ENTITY_API_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(taskDTO)))
             .andExpect(status().isMethodNotAllowed());
@@ -288,7 +318,7 @@ class TaskResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedTask.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedTask))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedTask))
             )
             .andExpect(status().isOk());
 
@@ -317,7 +347,7 @@ class TaskResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedTask.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedTask))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedTask))
             )
             .andExpect(status().isOk());
 
@@ -336,7 +366,7 @@ class TaskResourceIT {
         // Create the Task
         TaskDTO taskDTO = taskMapper.toDto(task);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restTaskMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, taskDTO.getId())
@@ -344,7 +374,7 @@ class TaskResourceIT {
                     .contentType("application/merge-patch+json")
                     .content(om.writeValueAsBytes(taskDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the Task in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -359,7 +389,7 @@ class TaskResourceIT {
         // Create the Task
         TaskDTO taskDTO = taskMapper.toDto(task);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restTaskMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -382,7 +412,7 @@ class TaskResourceIT {
         // Create the Task
         TaskDTO taskDTO = taskMapper.toDto(task);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restTaskMockMvc
             .perform(patch(ENTITY_API_URL).with(csrf()).contentType("application/merge-patch+json").content(om.writeValueAsBytes(taskDTO)))
             .andExpect(status().isMethodNotAllowed());

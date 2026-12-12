@@ -29,7 +29,7 @@ public class Department implements Serializable {
     @Column(name = "department_name", nullable = false)
     private String departmentName;
 
-    @JsonIgnoreProperties(value = { "country", "department" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "country", "departmentAsLocation" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(unique = true)
     private Location location;
@@ -38,12 +38,12 @@ public class Department implements Serializable {
      * A relationship
      */
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "department")
-    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistoryAsEmployee" }, allowSetters = true)
     private Set<Employee> employees = new HashSet<>();
 
     @JsonIgnoreProperties(value = { "job", "department", "employee" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "department")
-    private JobHistory jobHistory;
+    private JobHistory jobHistoryAsDepartment;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -117,22 +117,22 @@ public class Department implements Serializable {
         return this;
     }
 
-    public JobHistory getJobHistory() {
-        return this.jobHistory;
+    public JobHistory getJobHistoryAsDepartment() {
+        return this.jobHistoryAsDepartment;
     }
 
-    public void setJobHistory(JobHistory jobHistory) {
-        if (this.jobHistory != null) {
-            this.jobHistory.setDepartment(null);
+    public void setJobHistoryAsDepartment(JobHistory jobHistory) {
+        if (this.jobHistoryAsDepartment != null) {
+            this.jobHistoryAsDepartment.setDepartment(null);
         }
         if (jobHistory != null) {
             jobHistory.setDepartment(this);
         }
-        this.jobHistory = jobHistory;
+        this.jobHistoryAsDepartment = jobHistory;
     }
 
-    public Department jobHistory(JobHistory jobHistory) {
-        this.setJobHistory(jobHistory);
+    public Department jobHistoryAsDepartment(JobHistory jobHistory) {
+        this.setJobHistoryAsDepartment(jobHistory);
         return this;
     }
 
@@ -143,10 +143,7 @@ public class Department implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Department)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Department) o).getId());
+        return o instanceof Department other && getId() != null && getId().equals(other.getId());
     }
 
     @Override
