@@ -28,14 +28,6 @@ public interface CountryService {
     CountryDTO update(CountryDTO countryDTO);
 
     /**
-     * Partially updates a country.
-     *
-     * @param countryDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<CountryDTO> partialUpdate(CountryDTO countryDTO);
-
-    /**
      * Get all the countries.
      *
      * @param pageable the pagination information.
@@ -44,11 +36,11 @@ public interface CountryService {
     Page<CountryDTO> findAll(Pageable pageable);
 
     /**
-     * Get all the CountryDTO where Location is {@code null}.
+     * Get all the CountryDTO where LocationAsCountry is {@code null}.
      *
      * @return the {@link List} of entities.
      */
-    List<CountryDTO> findAllWhereLocationIsNull();
+    List<CountryDTO> findAllWhereLocationAsCountryIsNull();
 
     /**
      * Get the "id" country.

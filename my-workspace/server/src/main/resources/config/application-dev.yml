@@ -25,9 +25,7 @@ spring:
     restart:
       enabled: true
       additional-exclude: static/**
-    livereload:
-      enabled: false # we use Webpack dev server + BrowserSync for livereload
-  jackson2:
+  jackson:
     serialization:
       indent-output: true
   datasource:
@@ -47,7 +45,10 @@ spring:
 server:
   port: 8080
   # make sure requests the proxy uri instead of the server one
-  forward-headers-strategy: native
+  request:
+    header:
+      forwarded:
+        strategy: web-server
 
 # ===================================================================
 # JHipster specific properties
@@ -64,11 +65,11 @@ jhipster:
     allowed-origin-patterns: 'https://*.githubpreview.dev'
     allowed-methods: '*'
     allowed-headers: '*'
-    exposed-headers: 'Authorization,Link,X-Total-Count,X-${jhipster.clientApp.name}-alert,X-${jhipster.clientApp.name}-error,X-${jhipster.clientApp.name}-params'
+    exposed-headers: 'Authorization,Link,X-Total-Count,X-${jhipster.clientApp.name:jhipster}-alert,X-${jhipster.clientApp.name:jhipster}-error,X-${jhipster.clientApp.name:jhipster}-params'
     allow-credentials: true
     max-age: 1800
   logging:
-    use-json-format: false # By default, logs are not in Json format
+    use-json-format: false # By default, logs are not in JSON format
     logstash: # Forward logs to logstash over a socket, used by LoggingConfiguration
       enabled: false
       host: localhost

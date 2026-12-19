@@ -2,6 +2,7 @@ package com.mycompany.myapp.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.HashSet;
@@ -24,7 +25,8 @@ public class Job implements Serializable {
     @Column(name = "id")
     private UUID id;
 
-    @Column(name = "job_title")
+    @Size(max = 255)
+    @Column(name = "job_title", length = 255)
     private String jobTitle;
 
     @Column(name = "min_salary")
@@ -39,12 +41,12 @@ public class Job implements Serializable {
     private Set<Task> tasks = new HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistoryAsEmployee" }, allowSetters = true)
     private Employee employee;
 
     @JsonIgnoreProperties(value = { "job", "department", "employee" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "job")
-    private JobHistory jobHistory;
+    private JobHistory jobHistoryAsJob;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -136,22 +138,22 @@ public class Job implements Serializable {
         return this;
     }
 
-    public JobHistory getJobHistory() {
-        return this.jobHistory;
+    public JobHistory getJobHistoryAsJob() {
+        return this.jobHistoryAsJob;
     }
 
-    public void setJobHistory(JobHistory jobHistory) {
-        if (this.jobHistory != null) {
-            this.jobHistory.setJob(null);
+    public void setJobHistoryAsJob(JobHistory jobHistory) {
+        if (this.jobHistoryAsJob != null) {
+            this.jobHistoryAsJob.setJob(null);
         }
         if (jobHistory != null) {
             jobHistory.setJob(this);
         }
-        this.jobHistory = jobHistory;
+        this.jobHistoryAsJob = jobHistory;
     }
 
-    public Job jobHistory(JobHistory jobHistory) {
-        this.setJobHistory(jobHistory);
+    public Job jobHistoryAsJob(JobHistory jobHistory) {
+        this.setJobHistoryAsJob(jobHistory);
         return this;
     }
 
@@ -162,10 +164,7 @@ public class Job implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Job)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Job) o).getId());
+        return o instanceof Job other && getId() != null && getId().equals(other.getId());
     }
 
     @Override
