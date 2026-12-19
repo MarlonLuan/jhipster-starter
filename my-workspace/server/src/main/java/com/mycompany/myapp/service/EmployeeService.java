@@ -28,14 +28,6 @@ public interface EmployeeService {
     EmployeeDTO update(EmployeeDTO employeeDTO);
 
     /**
-     * Partially updates a employee.
-     *
-     * @param employeeDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<EmployeeDTO> partialUpdate(EmployeeDTO employeeDTO);
-
-    /**
      * Get all the employees.
      *
      * @param pageable the pagination information.
@@ -44,11 +36,11 @@ public interface EmployeeService {
     Page<EmployeeDTO> findAll(Pageable pageable);
 
     /**
-     * Get all the EmployeeDTO where JobHistory is {@code null}.
+     * Get all the EmployeeDTO where JobHistoryAsEmployee is {@code null}.
      *
      * @return the {@link List} of entities.
      */
-    List<EmployeeDTO> findAllWhereJobHistoryIsNull();
+    List<EmployeeDTO> findAllWhereJobHistoryAsEmployeeIsNull();
 
     /**
      * Get the "id" employee.

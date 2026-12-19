@@ -4,7 +4,7 @@ import static com.mycompany.myapp.domain.CountryTestSamples.*;
 import static com.mycompany.myapp.domain.RegionTestSamples.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.mycompany.myapp.web.rest.TestUtil;
+import com.mycompany.myapp.test.util.TestUtil;
 import org.junit.jupiter.api.Test;
 
 class RegionTest {
@@ -24,16 +24,16 @@ class RegionTest {
     }
 
     @Test
-    void countryTest() {
+    void countryAsRegionTest() {
         Region region = getRegionRandomSampleGenerator();
         Country countryBack = getCountryRandomSampleGenerator();
 
-        region.setCountry(countryBack);
-        assertThat(region.getCountry()).isEqualTo(countryBack);
+        region.setCountryAsRegion(countryBack);
+        assertThat(region.getCountryAsRegion()).isEqualTo(countryBack);
         assertThat(countryBack.getRegion()).isEqualTo(region);
 
-        region.country(null);
-        assertThat(region.getCountry()).isNull();
+        region.countryAsRegion(null);
+        assertThat(region.getCountryAsRegion()).isNull();
         assertThat(countryBack.getRegion()).isNull();
     }
 }

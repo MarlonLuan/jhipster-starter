@@ -1,5 +1,6 @@
 package com.mycompany.myapp.service.dto;
 
+import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
@@ -12,6 +13,7 @@ public class RegionDTO implements Serializable {
 
     private UUID id;
 
+    @Size(max = 255)
     private String regionName;
 
     public UUID getId() {
