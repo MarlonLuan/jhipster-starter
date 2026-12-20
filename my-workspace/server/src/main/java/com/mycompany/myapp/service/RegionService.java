@@ -28,14 +28,6 @@ public interface RegionService {
     RegionDTO update(RegionDTO regionDTO);
 
     /**
-     * Partially updates a region.
-     *
-     * @param regionDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<RegionDTO> partialUpdate(RegionDTO regionDTO);
-
-    /**
      * Get all the regions.
      *
      * @param pageable the pagination information.
@@ -44,11 +36,11 @@ public interface RegionService {
     Page<RegionDTO> findAll(Pageable pageable);
 
     /**
-     * Get all the RegionDTO where Country is {@code null}.
+     * Get all the RegionDTO where CountryAsRegion is {@code null}.
      *
      * @return the {@link List} of entities.
      */
-    List<RegionDTO> findAllWhereCountryIsNull();
+    List<RegionDTO> findAllWhereCountryAsRegionIsNull();
 
     /**
      * Get the "id" region.

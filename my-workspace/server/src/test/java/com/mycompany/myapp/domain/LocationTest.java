@@ -5,7 +5,7 @@ import static com.mycompany.myapp.domain.DepartmentTestSamples.*;
 import static com.mycompany.myapp.domain.LocationTestSamples.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.mycompany.myapp.web.rest.TestUtil;
+import com.mycompany.myapp.test.util.TestUtil;
 import org.junit.jupiter.api.Test;
 
 class LocationTest {
@@ -37,16 +37,16 @@ class LocationTest {
     }
 
     @Test
-    void departmentTest() {
+    void departmentAsLocationTest() {
         Location location = getLocationRandomSampleGenerator();
         Department departmentBack = getDepartmentRandomSampleGenerator();
 
-        location.setDepartment(departmentBack);
-        assertThat(location.getDepartment()).isEqualTo(departmentBack);
+        location.setDepartmentAsLocation(departmentBack);
+        assertThat(location.getDepartmentAsLocation()).isEqualTo(departmentBack);
         assertThat(departmentBack.getLocation()).isEqualTo(location);
 
-        location.department(null);
-        assertThat(location.getDepartment()).isNull();
+        location.departmentAsLocation(null);
+        assertThat(location.getDepartmentAsLocation()).isNull();
         assertThat(departmentBack.getLocation()).isNull();
     }
 }
