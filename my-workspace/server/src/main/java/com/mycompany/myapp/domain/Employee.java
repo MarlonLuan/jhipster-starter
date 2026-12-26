@@ -2,6 +2,7 @@ package com.mycompany.myapp.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Instant;
@@ -28,16 +29,20 @@ public class Employee implements Serializable {
     /**
      * The firstname attribute.
      */
-    @Column(name = "first_name")
+    @Size(max = 255)
+    @Column(name = "first_name", length = 255)
     private String firstName;
 
-    @Column(name = "last_name")
+    @Size(max = 255)
+    @Column(name = "last_name", length = 255)
     private String lastName;
 
-    @Column(name = "email")
+    @Size(max = 255)
+    @Column(name = "email", length = 255)
     private String email;
 
-    @Column(name = "phone_number")
+    @Size(max = 255)
+    @Column(name = "phone_number", length = 255)
     private String phoneNumber;
 
     @Column(name = "hire_date")
@@ -50,23 +55,23 @@ public class Employee implements Serializable {
     private Long commissionPct;
 
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "employee")
-    @JsonIgnoreProperties(value = { "tasks", "employee", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "tasks", "employee", "jobHistoryAsJob" }, allowSetters = true)
     private Set<Job> jobs = new HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "jobs", "manager", "department", "jobHistoryAsEmployee" }, allowSetters = true)
     private Employee manager;
 
     /**
      * Another side of the same relationship
      */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JsonIgnoreProperties(value = { "location", "employees", "jobHistory" }, allowSetters = true)
+    @JsonIgnoreProperties(value = { "location", "employees", "jobHistoryAsDepartment" }, allowSetters = true)
     private Department department;
 
     @JsonIgnoreProperties(value = { "job", "department", "employee" }, allowSetters = true)
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "employee")
-    private JobHistory jobHistory;
+    private JobHistory jobHistoryAsEmployee;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -231,22 +236,22 @@ public class Employee implements Serializable {
         return this;
     }
 
-    public JobHistory getJobHistory() {
-        return this.jobHistory;
+    public JobHistory getJobHistoryAsEmployee() {
+        return this.jobHistoryAsEmployee;
     }
 
-    public void setJobHistory(JobHistory jobHistory) {
-        if (this.jobHistory != null) {
-            this.jobHistory.setEmployee(null);
+    public void setJobHistoryAsEmployee(JobHistory jobHistory) {
+        if (this.jobHistoryAsEmployee != null) {
+            this.jobHistoryAsEmployee.setEmployee(null);
         }
         if (jobHistory != null) {
             jobHistory.setEmployee(this);
         }
-        this.jobHistory = jobHistory;
+        this.jobHistoryAsEmployee = jobHistory;
     }
 
-    public Employee jobHistory(JobHistory jobHistory) {
-        this.setJobHistory(jobHistory);
+    public Employee jobHistoryAsEmployee(JobHistory jobHistory) {
+        this.setJobHistoryAsEmployee(jobHistory);
         return this;
     }
 
@@ -257,10 +262,7 @@ public class Employee implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Employee)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Employee) o).getId());
+        return o instanceof Employee other && getId() != null && getId().equals(other.getId());
     }
 
     @Override

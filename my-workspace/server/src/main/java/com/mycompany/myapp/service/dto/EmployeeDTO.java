@@ -1,6 +1,7 @@
 package com.mycompany.myapp.service.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
@@ -15,13 +16,17 @@ public class EmployeeDTO implements Serializable {
 
     private UUID id;
 
+    @Size(max = 255)
     @Schema(description = "The firstname attribute.")
     private String firstName;
 
+    @Size(max = 255)
     private String lastName;
 
+    @Size(max = 255)
     private String email;
 
+    @Size(max = 255)
     private String phoneNumber;
 
     private Instant hireDate;
