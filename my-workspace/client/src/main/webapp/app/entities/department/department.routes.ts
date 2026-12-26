@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { UserRouteAccessService } from 'app/core/auth/user-route-access.service';
+import { userRouteAccessService } from 'app/core/auth';
 
 import DepartmentResolve from './route/department-routing-resolve.service';
 
@@ -8,8 +8,10 @@ const departmentRoute: Routes = [
   {
     path: '',
     loadComponent: () => import('./list/department').then(m => m.Department),
-    data: {},
-    canActivate: [UserRouteAccessService],
+    data: {
+      authorities: ['ROLE_USER'],
+    },
+    canActivate: [userRouteAccessService],
   },
   {
     path: ':id/view',
@@ -17,7 +19,10 @@ const departmentRoute: Routes = [
     resolve: {
       department: DepartmentResolve,
     },
-    canActivate: [UserRouteAccessService],
+    data: {
+      authorities: ['ROLE_USER'],
+    },
+    canActivate: [userRouteAccessService],
   },
   {
     path: 'new',
@@ -25,7 +30,10 @@ const departmentRoute: Routes = [
     resolve: {
       department: DepartmentResolve,
     },
-    canActivate: [UserRouteAccessService],
+    data: {
+      authorities: ['ROLE_USER'],
+    },
+    canActivate: [userRouteAccessService],
   },
   {
     path: ':id/edit',
@@ -33,7 +41,10 @@ const departmentRoute: Routes = [
     resolve: {
       department: DepartmentResolve,
     },
-    canActivate: [UserRouteAccessService],
+    data: {
+      authorities: ['ROLE_USER'],
+    },
+    canActivate: [userRouteAccessService],
   },
 ];
 
