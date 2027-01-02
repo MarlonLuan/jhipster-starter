@@ -1,24 +1,19 @@
 package com.mycompany.myapp.config;
 
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.introspect.DefaultAccessorNamingStrategy;
 
 @Configuration
 public class JacksonConfiguration {
 
-    /**
-     * Support for Java date and time API.
-     * @return the corresponding Jackson module.
+    /*
+     * Accept a lowercase letter after the get/set/is prefix, as Jackson 2 did.
+     * A field like kValue has the accessors getkValue()/setkValue(), which Jackson 3 ignores by default.
      */
     @Bean
-    public JavaTimeModule javaTimeModule() {
-        return new JavaTimeModule();
-    }
-
-    @Bean
-    public Jdk8Module jdk8TimeModule() {
-        return new Jdk8Module();
+    public JsonMapperBuilderCustomizer accessorNamingCustomizer() {
+        return builder -> builder.accessorNaming(new DefaultAccessorNamingStrategy.Provider().withFirstCharAcceptance(true, false));
     }
 }

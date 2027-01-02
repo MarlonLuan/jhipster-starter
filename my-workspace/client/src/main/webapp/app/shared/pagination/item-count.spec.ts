@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ComponentRef } from '@angular/core';
+import { Component, ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
 import ItemCount from './item-count';
+
+@Component({
+  imports: [ItemCount],
+  template: '<jhi-item-count [params]="{ page: 1, totalItems: 16, itemsPerPage: 10 }" />',
+})
+class ItemsPage {}
 
 describe('ItemCount test', () => {
   let comp: ItemCount;
@@ -22,6 +28,13 @@ describe('ItemCount test', () => {
     fixture = TestBed.createComponent(ItemCount);
     comp = fixture.componentInstance;
     compRef = fixture.componentRef;
+  });
+
+  it('should count the items of a page', async () => {
+    const page = TestBed.createComponent(ItemsPage);
+    await page.whenStable();
+
+    expect(page.nativeElement.querySelector('jhi-item-count').textContent).toContain('global.item-count');
   });
 
   describe('UI logic tests', () => {

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vitest } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router, TitleStrategy } from '@angular/router';
@@ -9,7 +9,7 @@ import { LangChangeEvent, TranslateService, provideTranslateService } from '@ngx
 import { Subject, of } from 'rxjs';
 
 import { AppPageTitleStrategy } from 'app/app-page-title-strategy';
-import { AccountService } from 'app/core/auth/account.service';
+import { AccountService } from 'app/core/auth';
 
 import Main from './main';
 
@@ -19,7 +19,6 @@ describe('Main', () => {
   let titleService: Title;
   let translateService: TranslateService;
   let langChangeSubject: Subject<LangChangeEvent>;
-  const routerState: any = { snapshot: { root: { data: {} } } };
   let router: Router;
   let document: Document;
 
@@ -27,11 +26,10 @@ describe('Main', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        Title,
         {
           provide: AccountService,
           useValue: {
-            identity: vitest.fn(() => of(null)),
+            identity: vi.fn(() => of(null)),
           },
         },
         { provide: TitleStrategy, useClass: AppPageTitleStrategy },
@@ -60,10 +58,9 @@ describe('Main', () => {
     const langChangeEvent: LangChangeEvent = { lang: 'en', translations: {} };
 
     beforeEach(() => {
-      routerState.snapshot.root = { data: {} };
-      vitest.spyOn(translateService, 'get').mockImplementation((key: string | string[]) => of(`${key as string} translated`));
-      vitest.spyOn(translateService, 'getCurrentLang').mockReturnValue('en');
-      vitest.spyOn(titleService, 'setTitle');
+      vi.spyOn(translateService, 'get').mockImplementation((key: string | string[]) => of(`${key as string} translated`));
+      vi.spyOn(translateService, 'getCurrentLang').mockReturnValue('en');
+      vi.spyOn(titleService, 'setTitle');
       comp.ngOnInit();
     });
 
@@ -76,7 +73,7 @@ describe('Main', () => {
         expect(document.title).toBe(`${defaultPageTitle} translated`);
       });
 
-      it('should set page title to root route pageTitle if there is no child routes', async () => {
+      it('should set page title to root route pageTitle if there are no child routes', async () => {
         // GIVEN
         router.resetConfig([{ path: '', title: parentRoutePageTitle, component: Blank }]);
 
@@ -104,7 +101,7 @@ describe('Main', () => {
         expect(document.title).toBe(`${childRoutePageTitle} translated`);
       });
 
-      it('should set page title to parent route pageTitle if child routes exists but pageTitle is not set for child route data', async () => {
+      it('should set page title to parent route pageTitle if child routes exist but pageTitle is not set for child route data', async () => {
         // GIVEN
         router.resetConfig([
           {
@@ -131,9 +128,8 @@ describe('Main', () => {
         expect(document.title).toBe(`${defaultPageTitle} translated`);
       });
 
-      it('should set page title to root route pageTitle if there is no child routes', async () => {
+      it('should set page title to root route pageTitle if there are no child routes', async () => {
         // GIVEN
-        routerState.snapshot.root.data = { pageTitle: parentRoutePageTitle };
         router.resetConfig([{ path: '', title: parentRoutePageTitle, component: Blank }]);
 
         // WHEN
@@ -178,7 +174,7 @@ describe('Main', () => {
         expect(document.title).toBe(`${childRoutePageTitle} translated`);
       });
 
-      it('should set page title to parent route pageTitle if child routes exists but pageTitle is not set for child route data', async () => {
+      it('should set page title to parent route pageTitle if child routes exist but pageTitle is not set for child route data', async () => {
         // GIVEN
         router.resetConfig([
           {
@@ -215,19 +211,18 @@ describe('Main', () => {
       langChangeSubject.next({ lang: 'lang1', translations: {} });
 
       // THEN
-      expect(document.querySelector('html')?.getAttribute('lang')).toEqual('lang1');
+      expect(document.querySelector('html')?.getAttribute('lang')).toBe('lang1');
 
       // WHEN
       langChangeSubject.next({ lang: 'lang2', translations: {} });
 
       // THEN
-      expect(document.querySelector('html')?.getAttribute('lang')).toEqual('lang2');
+      expect(document.querySelector('html')?.getAttribute('lang')).toBe('lang2');
     });
   });
 });
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.OnPush,
   template: '',
 })
 export class Blank {}

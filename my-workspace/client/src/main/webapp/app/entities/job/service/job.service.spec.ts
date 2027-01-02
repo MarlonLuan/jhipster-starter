@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { IJob } from '../job.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../job.test-samples';
 
-import { JobService } from './job.service';
+import { JobService, JobsService } from './job.service';
 
 const requireRestSample: IJob = {
   ...sampleWithRequiredData,
@@ -30,19 +30,26 @@ describe('Job Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('fe5fddd6-1eb2-44f0-b155-6defcd44ea6c').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
 
+    it('should send the key of the job as the segments of its url', () => {
+      service.find('fe5fddd6-1eb2-44f0-b155-6defcd44ea6c').subscribe();
+
+      const req = httpMock.expectOne({ method: 'GET' });
+      expect(req.request.url).toContain('fe5fddd6-1eb2-44f0-b155-6defcd44ea6c');
+    });
+
     it('should create a Job', () => {
-      const job = { ...sampleWithNewData };
+      const entity = { ...sampleWithNewData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.create(job).subscribe(resp => (expectedResult = resp));
+      service.create(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'POST' });
       req.flush(returnedFromService);
@@ -50,25 +57,13 @@ describe('Job Service', () => {
     });
 
     it('should update a Job', () => {
-      const job = { ...sampleWithRequiredData };
+      const entity = { ...sampleWithRequiredData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.update(job).subscribe(resp => (expectedResult = resp));
+      service.update(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'PUT' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
-    it('should partial update a Job', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
@@ -82,12 +77,11 @@ describe('Job Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Job', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('fe5fddd6-1eb2-44f0-b155-6defcd44ea6c').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -95,55 +89,55 @@ describe('Job Service', () => {
 
     describe('addJobToCollectionIfMissing', () => {
       it('should add a Job to an empty array', () => {
-        const job: IJob = sampleWithRequiredData;
-        expectedResult = service.addJobToCollectionIfMissing([], job);
-        expect(expectedResult).toEqual([job]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addJobToCollectionIfMissing([], entity);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should not add a Job to an array that contains it', () => {
-        const job: IJob = sampleWithRequiredData;
-        const jobCollection: IJob[] = [
+        const entity = sampleWithRequiredData;
+        const entityCollection: IJob[] = [
           {
-            ...job,
+            ...entity,
           },
           sampleWithPartialData,
         ];
-        expectedResult = service.addJobToCollectionIfMissing(jobCollection, job);
+        expectedResult = service.addJobToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
       });
 
       it("should add a Job to an array that doesn't contain it", () => {
-        const job: IJob = sampleWithRequiredData;
-        const jobCollection: IJob[] = [sampleWithPartialData];
-        expectedResult = service.addJobToCollectionIfMissing(jobCollection, job);
+        const entity = sampleWithRequiredData;
+        const entityCollection: IJob[] = [sampleWithPartialData];
+        expectedResult = service.addJobToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
-        expect(expectedResult).toContain(job);
+        expect(expectedResult).toContain(entity);
       });
 
       it('should add only unique Job to an array', () => {
-        const jobArray: IJob[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
-        const jobCollection: IJob[] = [sampleWithRequiredData];
-        expectedResult = service.addJobToCollectionIfMissing(jobCollection, ...jobArray);
+        const entityArray: IJob[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
+        const entityCollection: IJob[] = [sampleWithRequiredData];
+        expectedResult = service.addJobToCollectionIfMissing(entityCollection, ...entityArray);
         expect(expectedResult).toHaveLength(3);
       });
 
       it('should accept varargs', () => {
-        const job: IJob = sampleWithRequiredData;
-        const job2: IJob = sampleWithPartialData;
-        expectedResult = service.addJobToCollectionIfMissing([], job, job2);
-        expect(expectedResult).toEqual([job, job2]);
+        const entity = sampleWithRequiredData;
+        const entity2 = sampleWithPartialData;
+        expectedResult = service.addJobToCollectionIfMissing([], entity, entity2);
+        expect(expectedResult).toEqual([entity, entity2]);
       });
 
       it('should accept null and undefined values', () => {
-        const job: IJob = sampleWithRequiredData;
-        expectedResult = service.addJobToCollectionIfMissing([], null, job, undefined);
-        expect(expectedResult).toEqual([job]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addJobToCollectionIfMissing([], null, entity, undefined);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should return initial array if no Job is added', () => {
-        const jobCollection: IJob[] = [sampleWithRequiredData];
-        expectedResult = service.addJobToCollectionIfMissing(jobCollection, undefined, null);
-        expect(expectedResult).toEqual(jobCollection);
+        const entityCollection: IJob[] = [sampleWithRequiredData];
+        expectedResult = service.addJobToCollectionIfMissing(entityCollection, undefined, null);
+        expect(expectedResult).toEqual(entityCollection);
       });
     });
 
@@ -154,7 +148,7 @@ describe('Job Service', () => {
 
         const compareResult = service.compareJob(entity1, entity2);
 
-        expect(compareResult).toEqual(true);
+        expect(compareResult).toBe(true);
       });
 
       it('should return false if one entity is null', () => {
@@ -164,8 +158,8 @@ describe('Job Service', () => {
         const compareResult1 = service.compareJob(entity1, entity2);
         const compareResult2 = service.compareJob(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
       it('should return false if primaryKey differs', () => {
@@ -175,19 +169,34 @@ describe('Job Service', () => {
         const compareResult1 = service.compareJob(entity1, entity2);
         const compareResult2 = service.compareJob(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: 'fe5fddd6-1eb2-44f0-b155-6defcd44ea6c' };
         const entity2 = { id: 'fe5fddd6-1eb2-44f0-b155-6defcd44ea6c' };
 
         const compareResult1 = service.compareJob(entity1, entity2);
         const compareResult2 = service.compareJob(entity2, entity1);
 
-        expect(compareResult1).toEqual(true);
-        expect(compareResult2).toEqual(true);
+        expect(compareResult1).toBe(true);
+        expect(compareResult2).toBe(true);
+      });
+    });
+  });
+
+  describe('JobsService', () => {
+    it('should list the jobs of the params', async () => {
+      const jobsService = TestBed.inject(JobsService);
+      jobsService.jobsParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(jobsService.jobs()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

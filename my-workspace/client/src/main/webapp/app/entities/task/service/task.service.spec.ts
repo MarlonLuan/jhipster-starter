@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { ITask } from '../task.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../task.test-samples';
 
-import { TaskService } from './task.service';
+import { TaskService, TasksService } from './task.service';
 
 const requireRestSample: ITask = {
   ...sampleWithRequiredData,
@@ -30,19 +30,26 @@ describe('Task Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('ca341530-545c-46df-8582-8232c8c59bdb').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
 
+    it('should send the key of the task as the segments of its url', () => {
+      service.find('ca341530-545c-46df-8582-8232c8c59bdb').subscribe();
+
+      const req = httpMock.expectOne({ method: 'GET' });
+      expect(req.request.url).toContain('ca341530-545c-46df-8582-8232c8c59bdb');
+    });
+
     it('should create a Task', () => {
-      const task = { ...sampleWithNewData };
+      const entity = { ...sampleWithNewData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.create(task).subscribe(resp => (expectedResult = resp));
+      service.create(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'POST' });
       req.flush(returnedFromService);
@@ -50,25 +57,13 @@ describe('Task Service', () => {
     });
 
     it('should update a Task', () => {
-      const task = { ...sampleWithRequiredData };
+      const entity = { ...sampleWithRequiredData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.update(task).subscribe(resp => (expectedResult = resp));
+      service.update(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'PUT' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
-    it('should partial update a Task', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
@@ -82,12 +77,11 @@ describe('Task Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Task', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('ca341530-545c-46df-8582-8232c8c59bdb').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -95,55 +89,55 @@ describe('Task Service', () => {
 
     describe('addTaskToCollectionIfMissing', () => {
       it('should add a Task to an empty array', () => {
-        const task: ITask = sampleWithRequiredData;
-        expectedResult = service.addTaskToCollectionIfMissing([], task);
-        expect(expectedResult).toEqual([task]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addTaskToCollectionIfMissing([], entity);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should not add a Task to an array that contains it', () => {
-        const task: ITask = sampleWithRequiredData;
-        const taskCollection: ITask[] = [
+        const entity = sampleWithRequiredData;
+        const entityCollection: ITask[] = [
           {
-            ...task,
+            ...entity,
           },
           sampleWithPartialData,
         ];
-        expectedResult = service.addTaskToCollectionIfMissing(taskCollection, task);
+        expectedResult = service.addTaskToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
       });
 
       it("should add a Task to an array that doesn't contain it", () => {
-        const task: ITask = sampleWithRequiredData;
-        const taskCollection: ITask[] = [sampleWithPartialData];
-        expectedResult = service.addTaskToCollectionIfMissing(taskCollection, task);
+        const entity = sampleWithRequiredData;
+        const entityCollection: ITask[] = [sampleWithPartialData];
+        expectedResult = service.addTaskToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
-        expect(expectedResult).toContain(task);
+        expect(expectedResult).toContain(entity);
       });
 
       it('should add only unique Task to an array', () => {
-        const taskArray: ITask[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
-        const taskCollection: ITask[] = [sampleWithRequiredData];
-        expectedResult = service.addTaskToCollectionIfMissing(taskCollection, ...taskArray);
+        const entityArray: ITask[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
+        const entityCollection: ITask[] = [sampleWithRequiredData];
+        expectedResult = service.addTaskToCollectionIfMissing(entityCollection, ...entityArray);
         expect(expectedResult).toHaveLength(3);
       });
 
       it('should accept varargs', () => {
-        const task: ITask = sampleWithRequiredData;
-        const task2: ITask = sampleWithPartialData;
-        expectedResult = service.addTaskToCollectionIfMissing([], task, task2);
-        expect(expectedResult).toEqual([task, task2]);
+        const entity = sampleWithRequiredData;
+        const entity2 = sampleWithPartialData;
+        expectedResult = service.addTaskToCollectionIfMissing([], entity, entity2);
+        expect(expectedResult).toEqual([entity, entity2]);
       });
 
       it('should accept null and undefined values', () => {
-        const task: ITask = sampleWithRequiredData;
-        expectedResult = service.addTaskToCollectionIfMissing([], null, task, undefined);
-        expect(expectedResult).toEqual([task]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addTaskToCollectionIfMissing([], null, entity, undefined);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should return initial array if no Task is added', () => {
-        const taskCollection: ITask[] = [sampleWithRequiredData];
-        expectedResult = service.addTaskToCollectionIfMissing(taskCollection, undefined, null);
-        expect(expectedResult).toEqual(taskCollection);
+        const entityCollection: ITask[] = [sampleWithRequiredData];
+        expectedResult = service.addTaskToCollectionIfMissing(entityCollection, undefined, null);
+        expect(expectedResult).toEqual(entityCollection);
       });
     });
 
@@ -154,7 +148,7 @@ describe('Task Service', () => {
 
         const compareResult = service.compareTask(entity1, entity2);
 
-        expect(compareResult).toEqual(true);
+        expect(compareResult).toBe(true);
       });
 
       it('should return false if one entity is null', () => {
@@ -164,8 +158,8 @@ describe('Task Service', () => {
         const compareResult1 = service.compareTask(entity1, entity2);
         const compareResult2 = service.compareTask(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
       it('should return false if primaryKey differs', () => {
@@ -175,19 +169,34 @@ describe('Task Service', () => {
         const compareResult1 = service.compareTask(entity1, entity2);
         const compareResult2 = service.compareTask(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: 'ca341530-545c-46df-8582-8232c8c59bdb' };
         const entity2 = { id: 'ca341530-545c-46df-8582-8232c8c59bdb' };
 
         const compareResult1 = service.compareTask(entity1, entity2);
         const compareResult2 = service.compareTask(entity2, entity1);
 
-        expect(compareResult1).toEqual(true);
-        expect(compareResult2).toEqual(true);
+        expect(compareResult1).toBe(true);
+        expect(compareResult2).toBe(true);
+      });
+    });
+  });
+
+  describe('TasksService', () => {
+    it('should list the tasks of the params', async () => {
+      const tasksService = TestBed.inject(TasksService);
+      tasksService.tasksParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(tasksService.tasks()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

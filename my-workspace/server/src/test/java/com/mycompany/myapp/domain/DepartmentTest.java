@@ -6,7 +6,7 @@ import static com.mycompany.myapp.domain.JobHistoryTestSamples.*;
 import static com.mycompany.myapp.domain.LocationTestSamples.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.mycompany.myapp.web.rest.TestUtil;
+import com.mycompany.myapp.test.util.TestUtil;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -59,19 +59,25 @@ class DepartmentTest {
         department.setEmployees(new HashSet<>());
         assertThat(department.getEmployees()).doesNotContain(employeeBack);
         assertThat(employeeBack.getDepartment()).isNull();
+
+        department.setEmployees(null);
+        assertThat(department.getEmployees()).isNull();
+
+        department.setEmployees(new HashSet<>());
+        assertThat(department.getEmployees()).isEmpty();
     }
 
     @Test
-    void jobHistoryTest() {
+    void jobHistoryAsDepartmentTest() {
         Department department = getDepartmentRandomSampleGenerator();
         JobHistory jobHistoryBack = getJobHistoryRandomSampleGenerator();
 
-        department.setJobHistory(jobHistoryBack);
-        assertThat(department.getJobHistory()).isEqualTo(jobHistoryBack);
+        department.setJobHistoryAsDepartment(jobHistoryBack);
+        assertThat(department.getJobHistoryAsDepartment()).isEqualTo(jobHistoryBack);
         assertThat(jobHistoryBack.getDepartment()).isEqualTo(department);
 
-        department.jobHistory(null);
-        assertThat(department.getJobHistory()).isNull();
+        department.jobHistoryAsDepartment(null);
+        assertThat(department.getJobHistoryAsDepartment()).isNull();
         assertThat(jobHistoryBack.getDepartment()).isNull();
     }
 }

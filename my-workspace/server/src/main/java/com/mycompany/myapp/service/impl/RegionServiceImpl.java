@@ -27,9 +27,9 @@ public class RegionServiceImpl implements RegionService {
 
     private static final Logger LOG = LoggerFactory.getLogger(RegionServiceImpl.class);
 
-    private final RegionRepository regionRepository;
+    protected final RegionRepository regionRepository;
 
-    private final RegionMapper regionMapper;
+    protected final RegionMapper regionMapper;
 
     public RegionServiceImpl(RegionRepository regionRepository, RegionMapper regionMapper) {
         this.regionRepository = regionRepository;
@@ -53,21 +53,6 @@ public class RegionServiceImpl implements RegionService {
     }
 
     @Override
-    public Optional<RegionDTO> partialUpdate(RegionDTO regionDTO) {
-        LOG.debug("Request to partially update Region : {}", regionDTO);
-
-        return regionRepository
-            .findById(regionDTO.getId())
-            .map(existingRegion -> {
-                regionMapper.partialUpdate(existingRegion, regionDTO);
-
-                return existingRegion;
-            })
-            .map(regionRepository::save)
-            .map(regionMapper::toDto);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Page<RegionDTO> findAll(Pageable pageable) {
         LOG.debug("Request to get all Regions");
@@ -75,14 +60,14 @@ public class RegionServiceImpl implements RegionService {
     }
 
     /**
-     *  Get all the regions where Country is {@code null}.
+     *  Get all the regions where CountryAsRegion is {@code null}.
      *  @return the list of entities.
      */
     @Transactional(readOnly = true)
-    public List<RegionDTO> findAllWhereCountryIsNull() {
-        LOG.debug("Request to get all regions where Country is null");
+    public List<RegionDTO> findAllWhereCountryAsRegionIsNull() {
+        LOG.debug("Request to get all regions where CountryAsRegion is null");
         return StreamSupport.stream(regionRepository.findAll().spliterator(), false)
-            .filter(region -> region.getCountry() == null)
+            .filter(region -> region.getCountryAsRegion() == null)
             .map(regionMapper::toDto)
             .collect(Collectors.toCollection(LinkedList::new));
     }

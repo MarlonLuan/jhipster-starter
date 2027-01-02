@@ -93,23 +93,19 @@ export class FilterOptions implements IFilterOptions {
   }
 
   initializeFromParams(params: ParamMap): boolean {
-    const oldFilters: FilterOptions = this.clone();
+    const oldFilters = this.clone();
 
     this._filterOptions = [];
 
     const filterRegex = /filter\[(.+)\]/;
-    const matchingParams = params.keys.filter(paramKey => filterRegex.test(paramKey));
-    for (const matchingParam of matchingParams) {
-      const matches = filterRegex.exec(matchingParam);
-      if (matches && matches.length > 1) {
-        this.getFilterOptionByName(matches[1], true).addValue(...params.getAll(matchingParam));
+    for (const paramKey of params.keys) {
+      const name = filterRegex.exec(paramKey)?.[1];
+      if (name) {
+        this.getFilterOptionByName(name, true).addValue(...params.getAll(paramKey));
       }
     }
 
-    if (oldFilters.equals(this)) {
-      return false;
-    }
-    return true;
+    return !oldFilters.equals(this);
   }
 
   addFilter(name: string, ...values: string[]): boolean {

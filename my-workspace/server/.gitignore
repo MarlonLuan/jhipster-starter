@@ -4,10 +4,10 @@
 /node/
 node_tmp/
 node_modules/
-npm-debug.log.*
 /.awcache/*
 /.cache-loader/*
 /dist/
+/temp/
 
 ######################
 # SASS
@@ -20,7 +20,7 @@ npm-debug.log.*
 *.pydevproject
 .project
 .metadata
-tmp/
+/tmp/
 *.tmp
 *.bak
 *.swp
@@ -47,7 +47,7 @@ local.properties
 /.sts4-cache/*
 
 ######################
-# IntelliJ
+# IntelliJ IDEA
 ######################
 .idea/
 *.iml
@@ -55,8 +55,8 @@ local.properties
 *.ipr
 *.ids
 *.orig
-classes/
-out/
+/classes/
+/out/
 
 ######################
 # Visual Studio Code
@@ -100,7 +100,7 @@ Thumbs.db
 Desktop.ini
 
 ######################
-# Mac OSX
+# Mac OS X
 ######################
 .DS_Store
 .svn
@@ -121,7 +121,8 @@ Desktop.ini
 ######################
 # Logs
 ######################
-*.log*
+*.log
+*.log.*
 
 ######################
 # Others
@@ -149,5 +150,5 @@ Desktop.ini
 ######################
 # Code coverage
 ######################
-coverage/
+/coverage/
 .nyc_output/

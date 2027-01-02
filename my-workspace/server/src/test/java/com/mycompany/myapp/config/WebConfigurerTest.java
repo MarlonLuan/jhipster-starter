@@ -110,4 +110,24 @@ class WebConfigurerTest {
             .andExpect(status().isOk())
             .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }
+
+    @Test
+    void shouldStartWithoutProfiles() {
+        webConfigurer.onStartup(servletContext);
+
+        verify(servletContext, never()).addServlet(anyString(), any(Servlet.class));
+    }
+
+    @Test
+    void shouldCorsFilterOnApiPathForAnOriginPattern() throws Exception {
+        props.getCors().setAllowedOriginPatterns(List.of("https://*.domain.com"));
+        props.getCors().setAllowedMethods(List.of("GET"));
+
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new WebConfigurerTestController()).addFilters(webConfigurer.corsFilter()).build();
+
+        mockMvc
+            .perform(get("/api/test-cors").header(HttpHeaders.ORIGIN, "https://other.domain.com"))
+            .andExpect(status().isOk())
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "https://other.domain.com"));
+    }
 }

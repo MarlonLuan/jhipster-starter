@@ -14,6 +14,7 @@ public class DepartmentDTO implements Serializable {
     private UUID id;
 
     @NotNull
+    @Size(max = 255)
     private String departmentName;
 
     private LocationDTO location;

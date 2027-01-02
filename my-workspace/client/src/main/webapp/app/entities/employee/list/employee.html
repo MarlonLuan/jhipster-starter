@@ -4,14 +4,15 @@
 
     <div class="d-flex justify-content-end">
       <button class="btn btn-info me-2" (click)="load()" [disabled]="isLoading()">
-        <fa-icon icon="sync" [animation]="isLoading() ? 'spin' : undefined" />
+        <fa-icon icon="arrows-rotate" [animation]="isLoading() ? 'spin' : undefined" />
         <span jhiTranslate="jhipsterApp.employee.home.refreshListLabel">Refresh list</span>
       </button>
 
       <button
+        *jhiHasAnyAuthority="['ROLE_USER']"
         id="jh-create-entity"
         data-cy="entityCreateButton"
-        class="btn btn-primary jh-create-entity create-employee"
+        class="btn btn-primary"
         [routerLink]="['/employee/new']"
       >
         <fa-icon icon="plus" />
@@ -25,80 +26,71 @@
   <jhi-alert />
 
   @if (employees().length === 0) {
-    <div class="alert alert-warning" id="no-result">
-      <span jhiTranslate="jhipsterApp.employee.home.notFound">No Employees found</span>
-    </div>
+    @if (isLoaded()) {
+      <div class="alert alert-warning" id="no-result">
+        <span jhiTranslate="jhipsterApp.employee.home.notFound">No Employees found</span>
+      </div>
+    }
   } @else {
     <div class="table-responsive table-entities" id="entities">
       <table class="table table-striped" aria-describedby="page-heading">
         <thead>
-          <tr jhiSort [(sortState)]="sortState" (sortChange)="navigateToWithComponentValues($event)">
-            <th scope="col" jhiSortBy="id">
+          <tr jhiSort [sortState]="sortState()" (sortStateChange)="sortState.set($event); navigateToWithComponentValues($event)">
+            <th scope="col">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.id">Id</span>
-
-                <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="firstName">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.firstName">First Name</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="lastName">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.lastName">Last Name</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="email">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.email">Email</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="phoneNumber">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.phoneNumber">Phone Number</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="hireDate">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.hireDate">Hire Date</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="salary">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.salary">Salary</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="commissionPct">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.commissionPct">Commission Pct</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
-            <th scope="col" jhiSortBy="manager.id">
+            <th scope="col">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.manager">Manager</span>
-                <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
-            <th scope="col" jhiSortBy="department.id">
+            <th scope="col">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.employee.department">Department</span>
-                <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col"></th>
@@ -138,13 +130,24 @@
                     <span class="d-none d-md-inline" jhiTranslate="entity.action.view">View</span>
                   </a>
 
-                  <a [routerLink]="['/employee', employee.id, 'edit']" class="btn btn-primary btn-sm" data-cy="entityEditButton">
-                    <fa-icon icon="pencil-alt" />
+                  <a
+                    *jhiHasAnyAuthority="['ROLE_USER']"
+                    [routerLink]="['/employee', employee.id, 'edit']"
+                    class="btn btn-primary btn-sm"
+                    data-cy="entityEditButton"
+                  >
+                    <fa-icon icon="pencil" />
                     <span class="d-none d-md-inline" jhiTranslate="entity.action.edit">Edit</span>
                   </a>
 
-                  <button type="submit" (click)="delete(employee)" class="btn btn-danger btn-sm" data-cy="entityDeleteButton">
-                    <fa-icon icon="times" />
+                  <button
+                    *jhiHasAnyAuthority="['ROLE_USER']"
+                    type="button"
+                    (click)="delete(employee)"
+                    class="btn btn-danger btn-sm"
+                    data-cy="entityDeleteButton"
+                  >
+                    <fa-icon icon="trash" />
                     <span class="d-none d-md-inline" jhiTranslate="entity.action.delete">Delete</span>
                   </button>
                 </div>
