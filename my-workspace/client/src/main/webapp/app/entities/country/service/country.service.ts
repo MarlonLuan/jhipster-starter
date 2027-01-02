@@ -1,16 +1,14 @@
 import { HttpClient, HttpResponse, httpResource } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
-import { ApplicationConfigService } from 'app/core/config/application-config.service';
-import { createRequestOption } from 'app/core/request/request-util';
-import { isPresent } from 'app/core/util/operators';
-import { ICountry, NewCountry } from '../country.model';
+import { serverApiUrl } from 'app/config';
+import { createRequestOption } from 'app/core/request';
+import { entityUrl } from 'app/shared/jhipster/entity-url';
+import { CountryKey, ICountry, NewCountry } from '../country.model';
 
-export type PartialUpdateCountry = Partial<ICountry> & Pick<ICountry, 'id'>;
-
-@Injectable()
+@Service()
 export class CountriesService {
   readonly countriesParams = signal<Record<string, string | number | boolean | readonly (string | number | boolean)[]> | undefined>(
     undefined,
@@ -27,11 +25,10 @@ export class CountriesService {
    * In case of error while fetching the countries, the signal is set to an empty array.
    */
   readonly countries = computed(() => (this.countriesResource.hasValue() ? this.countriesResource.value() : []));
-  protected readonly applicationConfigService = inject(ApplicationConfigService);
-  protected readonly resourceUrl = this.applicationConfigService.getEndpointFor('api/countries');
+  protected readonly resourceUrl = `${serverApiUrl}api/countries`;
 }
 
-@Injectable({ providedIn: 'root' })
+@Service()
 export class CountryService extends CountriesService {
   protected readonly http = inject(HttpClient);
 
@@ -40,15 +37,11 @@ export class CountryService extends CountriesService {
   }
 
   update(country: ICountry): Observable<ICountry> {
-    return this.http.put<ICountry>(`${this.resourceUrl}/${encodeURIComponent(this.getCountryIdentifier(country))}`, country);
-  }
-
-  partialUpdate(country: PartialUpdateCountry): Observable<ICountry> {
-    return this.http.patch<ICountry>(`${this.resourceUrl}/${encodeURIComponent(this.getCountryIdentifier(country))}`, country);
+    return this.http.put<ICountry>(entityUrl(this.resourceUrl, this.getCountryIdentifier(country)), country);
   }
 
   find(id: string): Observable<ICountry> {
-    return this.http.get<ICountry>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.get<ICountry>(entityUrl(this.resourceUrl, id));
   }
 
   query(req?: any): Observable<HttpResponse<ICountry[]>> {
@@ -57,22 +50,22 @@ export class CountryService extends CountriesService {
   }
 
   delete(id: string): Observable<undefined> {
-    return this.http.delete<undefined>(`${this.resourceUrl}/${encodeURIComponent(id)}`);
+    return this.http.delete<undefined>(entityUrl(this.resourceUrl, id));
   }
 
-  getCountryIdentifier(country: Pick<ICountry, 'id'>): string {
+  getCountryIdentifier(country: CountryKey): string {
     return country.id;
   }
 
-  compareCountry(o1: Pick<ICountry, 'id'> | null, o2: Pick<ICountry, 'id'> | null): boolean {
+  compareCountry(o1: CountryKey | null, o2: CountryKey | null): boolean {
     return o1 && o2 ? this.getCountryIdentifier(o1) === this.getCountryIdentifier(o2) : o1 === o2;
   }
 
-  addCountryToCollectionIfMissing<Type extends Pick<ICountry, 'id'>>(
+  addCountryToCollectionIfMissing<Type extends CountryKey>(
     countryCollection: Type[],
     ...countriesToCheck: (Type | null | undefined)[]
   ): Type[] {
-    const countries: Type[] = countriesToCheck.filter(isPresent);
+    const countries: Type[] = countriesToCheck.filter(countryItem => countryItem !== null && countryItem !== undefined);
     if (countries.length > 0) {
       const countryCollectionIdentifiers = countryCollection.map(countryItem => this.getCountryIdentifier(countryItem));
       const countriesToAdd = countries.filter(countryItem => {

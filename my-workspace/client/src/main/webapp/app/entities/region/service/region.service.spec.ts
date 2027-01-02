@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { IRegion } from '../region.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../region.test-samples';
 
-import { RegionService } from './region.service';
+import { RegionService, RegionsService } from './region.service';
 
 const requireRestSample: IRegion = {
   ...sampleWithRequiredData,
@@ -30,19 +30,26 @@ describe('Region Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('1ecde3bf-dd1f-4d49-8a3d-4407d415f7b6').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
 
+    it('should send the key of the region as the segments of its url', () => {
+      service.find('1ecde3bf-dd1f-4d49-8a3d-4407d415f7b6').subscribe();
+
+      const req = httpMock.expectOne({ method: 'GET' });
+      expect(req.request.url).toContain('1ecde3bf-dd1f-4d49-8a3d-4407d415f7b6');
+    });
+
     it('should create a Region', () => {
-      const region = { ...sampleWithNewData };
+      const entity = { ...sampleWithNewData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.create(region).subscribe(resp => (expectedResult = resp));
+      service.create(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'POST' });
       req.flush(returnedFromService);
@@ -50,25 +57,13 @@ describe('Region Service', () => {
     });
 
     it('should update a Region', () => {
-      const region = { ...sampleWithRequiredData };
+      const entity = { ...sampleWithRequiredData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.update(region).subscribe(resp => (expectedResult = resp));
+      service.update(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'PUT' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
-    it('should partial update a Region', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
@@ -82,12 +77,11 @@ describe('Region Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Region', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('1ecde3bf-dd1f-4d49-8a3d-4407d415f7b6').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -95,55 +89,55 @@ describe('Region Service', () => {
 
     describe('addRegionToCollectionIfMissing', () => {
       it('should add a Region to an empty array', () => {
-        const region: IRegion = sampleWithRequiredData;
-        expectedResult = service.addRegionToCollectionIfMissing([], region);
-        expect(expectedResult).toEqual([region]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addRegionToCollectionIfMissing([], entity);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should not add a Region to an array that contains it', () => {
-        const region: IRegion = sampleWithRequiredData;
-        const regionCollection: IRegion[] = [
+        const entity = sampleWithRequiredData;
+        const entityCollection: IRegion[] = [
           {
-            ...region,
+            ...entity,
           },
           sampleWithPartialData,
         ];
-        expectedResult = service.addRegionToCollectionIfMissing(regionCollection, region);
+        expectedResult = service.addRegionToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
       });
 
       it("should add a Region to an array that doesn't contain it", () => {
-        const region: IRegion = sampleWithRequiredData;
-        const regionCollection: IRegion[] = [sampleWithPartialData];
-        expectedResult = service.addRegionToCollectionIfMissing(regionCollection, region);
+        const entity = sampleWithRequiredData;
+        const entityCollection: IRegion[] = [sampleWithPartialData];
+        expectedResult = service.addRegionToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
-        expect(expectedResult).toContain(region);
+        expect(expectedResult).toContain(entity);
       });
 
       it('should add only unique Region to an array', () => {
-        const regionArray: IRegion[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
-        const regionCollection: IRegion[] = [sampleWithRequiredData];
-        expectedResult = service.addRegionToCollectionIfMissing(regionCollection, ...regionArray);
+        const entityArray: IRegion[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
+        const entityCollection: IRegion[] = [sampleWithRequiredData];
+        expectedResult = service.addRegionToCollectionIfMissing(entityCollection, ...entityArray);
         expect(expectedResult).toHaveLength(3);
       });
 
       it('should accept varargs', () => {
-        const region: IRegion = sampleWithRequiredData;
-        const region2: IRegion = sampleWithPartialData;
-        expectedResult = service.addRegionToCollectionIfMissing([], region, region2);
-        expect(expectedResult).toEqual([region, region2]);
+        const entity = sampleWithRequiredData;
+        const entity2 = sampleWithPartialData;
+        expectedResult = service.addRegionToCollectionIfMissing([], entity, entity2);
+        expect(expectedResult).toEqual([entity, entity2]);
       });
 
       it('should accept null and undefined values', () => {
-        const region: IRegion = sampleWithRequiredData;
-        expectedResult = service.addRegionToCollectionIfMissing([], null, region, undefined);
-        expect(expectedResult).toEqual([region]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addRegionToCollectionIfMissing([], null, entity, undefined);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should return initial array if no Region is added', () => {
-        const regionCollection: IRegion[] = [sampleWithRequiredData];
-        expectedResult = service.addRegionToCollectionIfMissing(regionCollection, undefined, null);
-        expect(expectedResult).toEqual(regionCollection);
+        const entityCollection: IRegion[] = [sampleWithRequiredData];
+        expectedResult = service.addRegionToCollectionIfMissing(entityCollection, undefined, null);
+        expect(expectedResult).toEqual(entityCollection);
       });
     });
 
@@ -154,7 +148,7 @@ describe('Region Service', () => {
 
         const compareResult = service.compareRegion(entity1, entity2);
 
-        expect(compareResult).toEqual(true);
+        expect(compareResult).toBe(true);
       });
 
       it('should return false if one entity is null', () => {
@@ -164,8 +158,8 @@ describe('Region Service', () => {
         const compareResult1 = service.compareRegion(entity1, entity2);
         const compareResult2 = service.compareRegion(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
       it('should return false if primaryKey differs', () => {
@@ -175,19 +169,34 @@ describe('Region Service', () => {
         const compareResult1 = service.compareRegion(entity1, entity2);
         const compareResult2 = service.compareRegion(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: '1ecde3bf-dd1f-4d49-8a3d-4407d415f7b6' };
         const entity2 = { id: '1ecde3bf-dd1f-4d49-8a3d-4407d415f7b6' };
 
         const compareResult1 = service.compareRegion(entity1, entity2);
         const compareResult2 = service.compareRegion(entity2, entity1);
 
-        expect(compareResult1).toEqual(true);
-        expect(compareResult2).toEqual(true);
+        expect(compareResult1).toBe(true);
+        expect(compareResult2).toBe(true);
+      });
+    });
+  });
+
+  describe('RegionsService', () => {
+    it('should list the regions of the params', async () => {
+      const regionsService = TestBed.inject(RegionsService);
+      regionsService.regionsParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(regionsService.regions()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

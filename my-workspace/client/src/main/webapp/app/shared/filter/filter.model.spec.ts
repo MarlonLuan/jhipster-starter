@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vitest } from 'vitest';
-import { ParamMap, Params, convertToParamMap } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Params, convertToParamMap } from '@angular/router';
 
 import { FilterOption, FilterOptions } from './filter.model';
 
@@ -12,16 +12,16 @@ describe('FilterModel Tests', () => {
     });
 
     it('nameAsQueryParam returns query key', () => {
-      expect(filterOption.nameAsQueryParam()).toEqual('filter[foo]');
+      expect(filterOption.nameAsQueryParam()).toBe('filter[foo]');
     });
 
     describe('addValue', () => {
-      it('adds multiples unique values and returns true', () => {
+      it('adds multiple unique values and returns true', () => {
         const ret = filterOption.addValue('bar2', 'bar3', 'bar4');
         expect(filterOption.values).toMatchObject(['bar', 'bar2', 'bar3', 'bar4']);
         expect(ret).toBe(true);
       });
-      it("doesn't add duplicated values and return false", () => {
+      it("doesn't add duplicated values and returns false", () => {
         const ret = filterOption.addValue('bar', 'bar2');
         expect(filterOption.values).toMatchObject(['bar', 'bar2']);
         expect(ret).toBe(false);
@@ -29,12 +29,12 @@ describe('FilterModel Tests', () => {
     });
 
     describe('removeValue', () => {
-      it('removes the existing value and return true', () => {
+      it('removes the existing value and returns true', () => {
         const ret = filterOption.removeValue('bar');
         expect(filterOption.values).toMatchObject(['bar2']);
         expect(ret).toBe(true);
       });
-      it("doesn't remove the value and return false", () => {
+      it("doesn't remove the value and returns false", () => {
         const ret = filterOption.removeValue('foo');
         expect(filterOption.values).toMatchObject(['bar', 'bar2']);
         expect(ret).toBe(false);
@@ -79,7 +79,7 @@ describe('FilterModel Tests', () => {
     describe('clear', () => {
       it("removes empty filters and doesn't emit next element", () => {
         const filters = new FilterOptions([new FilterOption('foo'), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         filters.clear();
 
@@ -88,7 +88,7 @@ describe('FilterModel Tests', () => {
       });
       it('removes empty filters and emits next element', () => {
         const filters = new FilterOptions([new FilterOption('foo', ['existingFoo1']), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         filters.clear();
 
@@ -98,9 +98,9 @@ describe('FilterModel Tests', () => {
     });
 
     describe('addFilter', () => {
-      it('adds a non existing FilterOption, returns true and emit next element', () => {
+      it('adds a non existing FilterOption, returns true and emits next element', () => {
         const filters = new FilterOptions([new FilterOption('foo', ['existingFoo1', 'existingFoo2']), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         const result = filters.addFilter('addedFilter', 'addedValue');
 
@@ -111,9 +111,9 @@ describe('FilterModel Tests', () => {
           { name: 'addedFilter', values: ['addedValue'] },
         ]);
       });
-      it('adds a non existing value to FilterOption, returns true and emit next element', () => {
+      it('adds a non existing value to FilterOption, returns true and emits next element', () => {
         const filters = new FilterOptions([new FilterOption('foo', ['existingFoo1', 'existingFoo2']), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         const result = filters.addFilter('foo', 'addedValue1', 'addedValue2');
 
@@ -125,7 +125,7 @@ describe('FilterModel Tests', () => {
       });
       it("doesn't add FilterOption values already added, returns false and doesn't emit next element", () => {
         const filters = new FilterOptions([new FilterOption('foo', ['existingFoo1', 'existingFoo2']), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         const result = filters.addFilter('foo', 'existingFoo1', 'existingFoo2');
 
@@ -138,7 +138,7 @@ describe('FilterModel Tests', () => {
     describe('removeFilter', () => {
       it('removes an existing FilterOptions and returns true', () => {
         const filters = new FilterOptions([new FilterOption('foo', ['existingFoo1', 'existingFoo2']), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         const result = filters.removeFilter('foo', 'existingFoo1');
 
@@ -148,7 +148,7 @@ describe('FilterModel Tests', () => {
       });
       it("doesn't remove a non existing FilterOptions values returns false", () => {
         const filters = new FilterOptions([new FilterOption('foo', ['existingFoo1', 'existingFoo2']), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         const result = filters.removeFilter('foo', 'nonExisting1');
 
@@ -158,7 +158,7 @@ describe('FilterModel Tests', () => {
       });
       it("doesn't remove a non existing FilterOptions returns false", () => {
         const filters = new FilterOptions([new FilterOption('foo', ['existingFoo1', 'existingFoo2']), new FilterOption('bar')]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        vi.spyOn(filters.filterChanges, 'next');
 
         const result = filters.removeFilter('nonExisting', 'nonExisting1');
 
@@ -192,9 +192,9 @@ describe('FilterModel Tests', () => {
       };
 
       it('should parse from Params if there are any and not emit next element', () => {
-        const filters: FilterOptions = new FilterOptions([new FilterOption('foo', ['bar'])]);
-        vitest.spyOn(filters.filterChanges, 'next');
-        const paramMap: ParamMap = convertToParamMap(oneValidParam);
+        const filters = new FilterOptions([new FilterOption('foo', ['bar'])]);
+        vi.spyOn(filters.filterChanges, 'next');
+        const paramMap = convertToParamMap(oneValidParam);
 
         filters.initializeFromParams(paramMap);
 
@@ -203,9 +203,9 @@ describe('FilterModel Tests', () => {
       });
 
       it('should parse from Params and have none if there are none', () => {
-        const filters: FilterOptions = new FilterOptions();
-        const paramMap: ParamMap = convertToParamMap(noValidParam);
-        vitest.spyOn(filters.filterChanges, 'next');
+        const filters = new FilterOptions();
+        const paramMap = convertToParamMap(noValidParam);
+        vi.spyOn(filters.filterChanges, 'next');
 
         filters.initializeFromParams(paramMap);
 
@@ -214,10 +214,10 @@ describe('FilterModel Tests', () => {
       });
 
       it('should parse from Params and have a parameter with 2 values and one additional value', () => {
-        const filters: FilterOptions = new FilterOptions([new FilterOption('hello.in', ['world'])]);
-        vitest.spyOn(filters.filterChanges, 'next');
+        const filters = new FilterOptions([new FilterOption('hello.in', ['world'])]);
+        vi.spyOn(filters.filterChanges, 'next');
 
-        const paramMap: ParamMap = convertToParamMap(paramWithTwoValues);
+        const paramMap = convertToParamMap(paramWithTwoValues);
 
         filters.initializeFromParams(paramMap);
 
@@ -226,10 +226,10 @@ describe('FilterModel Tests', () => {
       });
 
       it('should parse from Params and have a parameter with 2 keys', () => {
-        const filters: FilterOptions = new FilterOptions();
-        vitest.spyOn(filters.filterChanges, 'next');
+        const filters = new FilterOptions();
+        vi.spyOn(filters.filterChanges, 'next');
 
-        const paramMap: ParamMap = convertToParamMap(paramWithTwoKeys);
+        const paramMap = convertToParamMap(paramWithTwoKeys);
 
         filters.initializeFromParams(paramMap);
 

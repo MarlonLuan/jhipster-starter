@@ -470,22 +470,6 @@
   "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": false,
   "webAuthnPolicyPasswordlessAcceptableAaguids": [],
   "webAuthnPolicyPasswordlessExtraOrigins": [],
-  "users": [
-    {
-      "id": "f742ba6f-1d8a-4dec-bf15-e02dab508283",
-      "createdTimestamp": 1598681172054,
-      "username": "service-account-internal",
-      "enabled": true,
-      "totp": false,
-      "emailVerified": false,
-      "serviceAccountClientId": "internal",
-      "disableableCredentialTypes": [],
-      "requiredActions": [],
-      "realmRoles": ["default-roles-jhipster"],
-      "notBefore": 0,
-      "groups": []
-    }
-  ],
   "scopeMappings": [
     {
       "clientScope": "offline_access",
@@ -2230,9 +2214,9 @@
       "enabled": true,
       "totp": false,
       "emailVerified": true,
-      "firstName": "Admin",
+      "firstName": "Administrator",
       "lastName": "Administrator",
-      "email": "admin@localhost",
+      "email": "jhipster@example.com",
       "credentials": [
         {
           "id": "b860462b-9b02-48ba-9523-d3a8926a917b",
@@ -2258,9 +2242,9 @@
       "enabled": true,
       "totp": false,
       "emailVerified": true,
-      "firstName": "",
+      "firstName": "User",
       "lastName": "User",
-      "email": "user@localhost",
+      "email": "user@example.com",
       "credentials": [
         {
           "id": "7821832b-1e82-45a2-b8d3-f1a6ad909e64",

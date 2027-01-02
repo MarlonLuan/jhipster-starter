@@ -1,6 +1,7 @@
 package com.mycompany.myapp.service.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
@@ -14,12 +15,16 @@ public class LocationDTO implements Serializable {
 
     private UUID id;
 
+    @Size(max = 255)
     private String streetAddress;
 
+    @Size(max = 255)
     private String postalCode;
 
+    @Size(max = 255)
     private String city;
 
+    @Size(max = 255)
     private String stateProvince;
 
     private CountryDTO country;

@@ -27,9 +27,9 @@ public class DepartmentServiceImpl implements DepartmentService {
 
     private static final Logger LOG = LoggerFactory.getLogger(DepartmentServiceImpl.class);
 
-    private final DepartmentRepository departmentRepository;
+    protected final DepartmentRepository departmentRepository;
 
-    private final DepartmentMapper departmentMapper;
+    protected final DepartmentMapper departmentMapper;
 
     public DepartmentServiceImpl(DepartmentRepository departmentRepository, DepartmentMapper departmentMapper) {
         this.departmentRepository = departmentRepository;
@@ -53,21 +53,6 @@ public class DepartmentServiceImpl implements DepartmentService {
     }
 
     @Override
-    public Optional<DepartmentDTO> partialUpdate(DepartmentDTO departmentDTO) {
-        LOG.debug("Request to partially update Department : {}", departmentDTO);
-
-        return departmentRepository
-            .findById(departmentDTO.getId())
-            .map(existingDepartment -> {
-                departmentMapper.partialUpdate(existingDepartment, departmentDTO);
-
-                return existingDepartment;
-            })
-            .map(departmentRepository::save)
-            .map(departmentMapper::toDto);
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Page<DepartmentDTO> findAll(Pageable pageable) {
         LOG.debug("Request to get all Departments");
@@ -75,14 +60,14 @@ public class DepartmentServiceImpl implements DepartmentService {
     }
 
     /**
-     *  Get all the departments where JobHistory is {@code null}.
+     *  Get all the departments where JobHistoryAsDepartment is {@code null}.
      *  @return the list of entities.
      */
     @Transactional(readOnly = true)
-    public List<DepartmentDTO> findAllWhereJobHistoryIsNull() {
-        LOG.debug("Request to get all departments where JobHistory is null");
+    public List<DepartmentDTO> findAllWhereJobHistoryAsDepartmentIsNull() {
+        LOG.debug("Request to get all departments where JobHistoryAsDepartment is null");
         return StreamSupport.stream(departmentRepository.findAll().spliterator(), false)
-            .filter(department -> department.getJobHistory() == null)
+            .filter(department -> department.getJobHistoryAsDepartment() == null)
             .map(departmentMapper::toDto)
             .collect(Collectors.toCollection(LinkedList::new));
     }

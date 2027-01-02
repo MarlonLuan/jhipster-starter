@@ -46,7 +46,7 @@ public class JhipsterApp {
             activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_PRODUCTION)
         ) {
             LOG.error(
-                "You have misconfigured your application! It should not run " + "with both the 'dev' and 'prod' profiles at the same time."
+                "You have misconfigured your application! It should not run with both the 'dev' and 'prod' profiles at the same time."
             );
         }
         if (
@@ -54,7 +54,7 @@ public class JhipsterApp {
             activeProfiles.contains(JHipsterConstants.SPRING_PROFILE_CLOUD)
         ) {
             LOG.error(
-                "You have misconfigured your application! It should not " + "run with both the 'dev' and 'cloud' profiles at the same time."
+                "You have misconfigured your application! It should not run with both the 'dev' and 'cloud' profiles at the same time."
             );
         }
     }
@@ -80,11 +80,14 @@ public class JhipsterApp {
         String contextPath = Optional.ofNullable(env.getProperty("server.servlet.context-path"))
             .filter(StringUtils::isNotBlank)
             .orElse("/");
-        var hostAddress = "localhost";
-        try {
-            hostAddress = InetAddress.getLocalHost().getHostAddress();
-        } catch (UnknownHostException e) {
-            LOG.warn("The host name could not be determined, using `localhost` as fallback");
+        String hostAddress = env.getProperty("server.address");
+        if (StringUtils.isBlank(hostAddress) || "0.0.0.0".equals(hostAddress)) {
+            hostAddress = "localhost";
+            try {
+                hostAddress = InetAddress.getLocalHost().getHostAddress();
+            } catch (UnknownHostException e) {
+                LOG.warn("The host name could not be determined, using `localhost` as fallback");
+            }
         }
         LOG.info(
             CRLFLogConverter.CRLF_SAFE_MARKER,

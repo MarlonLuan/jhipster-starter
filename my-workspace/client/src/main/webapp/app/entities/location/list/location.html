@@ -4,14 +4,15 @@
 
     <div class="d-flex justify-content-end">
       <button class="btn btn-info me-2" (click)="load()" [disabled]="isLoading()">
-        <fa-icon icon="sync" [animation]="isLoading() ? 'spin' : undefined" />
+        <fa-icon icon="arrows-rotate" [animation]="isLoading() ? 'spin' : undefined" />
         <span jhiTranslate="jhipsterApp.location.home.refreshListLabel">Refresh list</span>
       </button>
 
       <button
+        *jhiHasAnyAuthority="['ROLE_USER']"
         id="jh-create-entity"
         data-cy="entityCreateButton"
-        class="btn btn-primary jh-create-entity create-location"
+        class="btn btn-primary"
         [routerLink]="['/location/new']"
       >
         <fa-icon icon="plus" />
@@ -25,53 +26,48 @@
   <jhi-alert />
 
   @if (locations().length === 0) {
-    <div class="alert alert-warning" id="no-result">
-      <span jhiTranslate="jhipsterApp.location.home.notFound">No Locations found</span>
-    </div>
+    @if (isLoaded()) {
+      <div class="alert alert-warning" id="no-result">
+        <span jhiTranslate="jhipsterApp.location.home.notFound">No Locations found</span>
+      </div>
+    }
   } @else {
     <div class="table-responsive table-entities" id="entities">
       <table class="table table-striped" aria-describedby="page-heading">
         <thead>
-          <tr jhiSort [(sortState)]="sortState" (sortChange)="navigateToWithComponentValues($event)">
-            <th scope="col" jhiSortBy="id">
+          <tr jhiSort [sortState]="sortState()" (sortStateChange)="sortState.set($event); navigateToWithComponentValues($event)">
+            <th scope="col">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.location.id">Id</span>
-
-                <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="streetAddress">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.location.streetAddress">Street Address</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="postalCode">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.location.postalCode">Postal Code</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="city">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.location.city">City</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col" jhiSortBy="stateProvince">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.location.stateProvince">State Province</span>
-
                 <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
-            <th scope="col" jhiSortBy="country.id">
+            <th scope="col">
               <div class="d-flex">
                 <span jhiTranslate="jhipsterApp.location.country">Country</span>
-                <fa-icon class="p-1" icon="sort" />
               </div>
             </th>
             <th scope="col"></th>
@@ -101,13 +97,24 @@
                     <span class="d-none d-md-inline" jhiTranslate="entity.action.view">View</span>
                   </a>
 
-                  <a [routerLink]="['/location', location.id, 'edit']" class="btn btn-primary btn-sm" data-cy="entityEditButton">
-                    <fa-icon icon="pencil-alt" />
+                  <a
+                    *jhiHasAnyAuthority="['ROLE_USER']"
+                    [routerLink]="['/location', location.id, 'edit']"
+                    class="btn btn-primary btn-sm"
+                    data-cy="entityEditButton"
+                  >
+                    <fa-icon icon="pencil" />
                     <span class="d-none d-md-inline" jhiTranslate="entity.action.edit">Edit</span>
                   </a>
 
-                  <button type="submit" (click)="delete(location)" class="btn btn-danger btn-sm" data-cy="entityDeleteButton">
-                    <fa-icon icon="times" />
+                  <button
+                    *jhiHasAnyAuthority="['ROLE_USER']"
+                    type="button"
+                    (click)="delete(location)"
+                    class="btn btn-danger btn-sm"
+                    data-cy="entityDeleteButton"
+                  >
+                    <fa-icon icon="trash" />
                     <span class="d-none d-md-inline" jhiTranslate="entity.action.delete">Delete</span>
                   </button>
                 </div>

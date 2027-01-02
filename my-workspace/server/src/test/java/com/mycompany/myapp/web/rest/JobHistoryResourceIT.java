@@ -1,18 +1,24 @@
 package com.mycompany.myapp.web.rest;
 
+import static com.mycompany.myapp.domain.DepartmentTestSamples.*;
+import static com.mycompany.myapp.domain.EmployeeTestSamples.*;
 import static com.mycompany.myapp.domain.JobHistoryAsserts.*;
-import static com.mycompany.myapp.web.rest.TestUtil.createUpdateProxyForBean;
+import static com.mycompany.myapp.domain.JobTestSamples.*;
+import static com.mycompany.myapp.test.util.TestUtil.convertObjectToPartialUpdateBody;
+import static com.mycompany.myapp.test.util.TestUtil.createUpdateProxyForBean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mycompany.myapp.IntegrationTest;
 import com.mycompany.myapp.domain.JobHistory;
 import com.mycompany.myapp.domain.enumeration.Language;
+import com.mycompany.myapp.repository.DepartmentRepository;
+import com.mycompany.myapp.repository.EmployeeRepository;
 import com.mycompany.myapp.repository.JobHistoryRepository;
+import com.mycompany.myapp.repository.JobRepository;
 import com.mycompany.myapp.service.dto.JobHistoryDTO;
 import com.mycompany.myapp.service.mapper.JobHistoryMapper;
 import jakarta.persistence.EntityManager;
@@ -21,26 +27,30 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Integration tests for the {@link JobHistoryResource} REST controller.
  */
 @IntegrationTest
 @AutoConfigureMockMvc
-@WithMockUser
+@WithMockUser(authorities = { "ROLE_USER" })
 class JobHistoryResourceIT {
 
-    private static final Instant DEFAULT_START_DATE = Instant.ofEpochMilli(0L);
-    private static final Instant UPDATED_START_DATE = Instant.ofEpochMilli(1703440313582L);
+    private static final Instant DEFAULT_START_DATE = Instant.parse("2023-12-24T12:15:00.000Z");
+    private static final Instant UPDATED_START_DATE = Instant.parse("2023-12-24T14:00:00.000Z");
 
-    private static final Instant DEFAULT_END_DATE = Instant.ofEpochMilli(0L);
-    private static final Instant UPDATED_END_DATE = Instant.ofEpochMilli(1703440313582L);
+    private static final Instant DEFAULT_END_DATE = Instant.parse("2023-12-23T21:10:00.000Z");
+    private static final Instant UPDATED_END_DATE = Instant.parse("2023-12-24T02:56:00.000Z");
 
     private static final Language DEFAULT_LANGUAGE = Language.FRENCH;
     private static final Language UPDATED_LANGUAGE = Language.ENGLISH;
@@ -67,9 +77,18 @@ class JobHistoryResourceIT {
 
     private JobHistory insertedJobHistory;
 
+    @Autowired
+    private JobRepository jobRepository;
+
+    @Autowired
+    private DepartmentRepository departmentRepository;
+
+    @Autowired
+    private EmployeeRepository employeeRepository;
+
     /**
      * Create an entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -79,7 +98,7 @@ class JobHistoryResourceIT {
 
     /**
      * Create an updated entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -146,6 +165,26 @@ class JobHistoryResourceIT {
 
     @Test
     @Transactional
+    void patchJobHistoryWithUpperCaseId() throws Exception {
+        // Initialize the database
+        insertedJobHistory = jobHistoryRepository.saveAndFlush(jobHistory);
+
+        // A UUID is the same whatever the case of its letters
+        var patchJson = om.createObjectNode();
+        patchJson.put("id", insertedJobHistory.getId().toString().toUpperCase());
+
+        restJobHistoryMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedJobHistory.getId())
+                    .with(csrf())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional
     void getAllJobHistories() throws Exception {
         // Initialize the database
         insertedJobHistory = jobHistoryRepository.saveAndFlush(jobHistory);
@@ -159,6 +198,24 @@ class JobHistoryResourceIT {
             .andExpect(jsonPath("$.[*].startDate").value(hasItem(DEFAULT_START_DATE.toString())))
             .andExpect(jsonPath("$.[*].endDate").value(hasItem(DEFAULT_END_DATE.toString())))
             .andExpect(jsonPath("$.[*].language").value(hasItem(DEFAULT_LANGUAGE.toString())));
+    }
+
+    @Test
+    @Transactional
+    void getAllJobHistoriesSortedByWhatIsNotAProperty() throws Exception {
+        restJobHistoryMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
+    }
+
+    @Test
+    @Transactional
+    void getAllJobHistoriesSortedByWhatIsNotAPropertyOfARelationship() throws Exception {
+        restJobHistoryMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=job.doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
     }
 
     @Test
@@ -223,7 +280,7 @@ class JobHistoryResourceIT {
         // Create the JobHistory
         JobHistoryDTO jobHistoryDTO = jobHistoryMapper.toDto(jobHistory);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restJobHistoryMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, jobHistoryDTO.getId())
@@ -231,7 +288,7 @@ class JobHistoryResourceIT {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(om.writeValueAsBytes(jobHistoryDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the JobHistory in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -246,7 +303,7 @@ class JobHistoryResourceIT {
         // Create the JobHistory
         JobHistoryDTO jobHistoryDTO = jobHistoryMapper.toDto(jobHistory);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobHistoryMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -269,13 +326,79 @@ class JobHistoryResourceIT {
         // Create the JobHistory
         JobHistoryDTO jobHistoryDTO = jobHistoryMapper.toDto(jobHistory);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobHistoryMockMvc
             .perform(put(ENTITY_API_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(jobHistoryDTO)))
             .andExpect(status().isMethodNotAllowed());
 
         // Validate the JobHistory in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @Test
+    @Transactional
+    void shouldNotUpdateRelatedEntitiesThroughJobHistory() throws Exception {
+        // Persist the related entities and a jobHistory related to them
+        var relatedJob = JobResourceIT.createUpdatedEntity();
+        em.persist(relatedJob);
+        var relatedJobValue = relatedJob.getJobTitle();
+        jobHistory.setJob(relatedJob);
+        var relatedDepartment = DepartmentResourceIT.createUpdatedEntity();
+        em.persist(relatedDepartment);
+        var relatedDepartmentValue = relatedDepartment.getDepartmentName();
+        jobHistory.setDepartment(relatedDepartment);
+        var relatedEmployee = EmployeeResourceIT.createUpdatedEntity();
+        em.persist(relatedEmployee);
+        var relatedEmployeeValue = relatedEmployee.getFirstName();
+        jobHistory.setEmployee(relatedEmployee);
+        em.flush();
+        insertedJobHistory = jobHistoryRepository.saveAndFlush(jobHistory);
+
+        // Each nested related object carries another value, which must stay in the request
+        var relatedJobJson = om.createObjectNode();
+        relatedJobJson.set("id", om.valueToTree(relatedJob.getId()));
+        relatedJobJson.set("jobTitle", om.valueToTree(getJobSample2().getJobTitle()));
+        var relatedDepartmentJson = om.createObjectNode();
+        relatedDepartmentJson.set("id", om.valueToTree(relatedDepartment.getId()));
+        relatedDepartmentJson.set("departmentName", om.valueToTree(getDepartmentSample2().getDepartmentName()));
+        var relatedEmployeeJson = om.createObjectNode();
+        relatedEmployeeJson.set("id", om.valueToTree(relatedEmployee.getId()));
+        relatedEmployeeJson.set("firstName", om.valueToTree(getEmployeeSample2().getFirstName()));
+
+        ObjectNode updateJson = om.valueToTree(jobHistoryMapper.toDto(insertedJobHistory));
+        updateJson.set("job", relatedJobJson);
+        updateJson.set("department", relatedDepartmentJson);
+        updateJson.set("employee", relatedEmployeeJson);
+        restJobHistoryMockMvc
+            .perform(
+                put(ENTITY_API_URL_ID, insertedJobHistory.getId())
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(updateJson))
+            )
+            .andExpect(status().isOk());
+
+        var patchJson = om.createObjectNode();
+        patchJson.set("id", om.valueToTree(insertedJobHistory.getId()));
+        patchJson.set("job", relatedJobJson);
+        patchJson.set("department", relatedDepartmentJson);
+        patchJson.set("employee", relatedEmployeeJson);
+        restJobHistoryMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedJobHistory.getId())
+                    .with(csrf())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isOk());
+
+        em.flush();
+        em.clear();
+        assertThat(jobRepository.findById(relatedJob.getId()).orElseThrow().getJobTitle()).isEqualTo(relatedJobValue);
+        assertThat(departmentRepository.findById(relatedDepartment.getId()).orElseThrow().getDepartmentName()).isEqualTo(
+            relatedDepartmentValue
+        );
+        assertThat(employeeRepository.findById(relatedEmployee.getId()).orElseThrow().getFirstName()).isEqualTo(relatedEmployeeValue);
     }
 
     @Test
@@ -297,7 +420,7 @@ class JobHistoryResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedJobHistory.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedJobHistory))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedJobHistory))
             )
             .andExpect(status().isOk());
 
@@ -329,7 +452,7 @@ class JobHistoryResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedJobHistory.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedJobHistory))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedJobHistory))
             )
             .andExpect(status().isOk());
 
@@ -348,7 +471,7 @@ class JobHistoryResourceIT {
         // Create the JobHistory
         JobHistoryDTO jobHistoryDTO = jobHistoryMapper.toDto(jobHistory);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restJobHistoryMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, jobHistoryDTO.getId())
@@ -356,7 +479,7 @@ class JobHistoryResourceIT {
                     .contentType("application/merge-patch+json")
                     .content(om.writeValueAsBytes(jobHistoryDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the JobHistory in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -371,7 +494,7 @@ class JobHistoryResourceIT {
         // Create the JobHistory
         JobHistoryDTO jobHistoryDTO = jobHistoryMapper.toDto(jobHistory);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobHistoryMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -394,7 +517,7 @@ class JobHistoryResourceIT {
         // Create the JobHistory
         JobHistoryDTO jobHistoryDTO = jobHistoryMapper.toDto(jobHistory);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobHistoryMockMvc
             .perform(
                 patch(ENTITY_API_URL).with(csrf()).contentType("application/merge-patch+json").content(om.writeValueAsBytes(jobHistoryDTO))
@@ -403,6 +526,66 @@ class JobHistoryResourceIT {
 
         // Validate the JobHistory in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @Test
+    @Transactional
+    void putWithoutIdInTheBodyJobHistory() throws Exception {
+        long databaseSizeBeforeUpdate = getRepositoryCount();
+        ObjectNode jobHistoryDTOJson = om.valueToTree(jobHistoryMapper.toDto(jobHistory));
+        jobHistoryDTOJson.remove("id");
+
+        // The id of the body is required, although the url has it
+        restJobHistoryMockMvc
+            .perform(
+                put(ENTITY_API_URL_ID, UUID.randomUUID())
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(jobHistoryDTOJson))
+            )
+            .andExpect(jsonPath("$.message").value("error.idnull"))
+            .andExpect(status().isBadRequest());
+
+        assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        quoteCharacter = '`',
+        value = { "{}|error.idnull", "{ \"id\": null }|error.idnull", "{ \"id\": 1 }|error.idinvalid" }
+    )
+    @Transactional
+    void patchWithoutAValidIdInTheBodyJobHistory(String content, String message) throws Exception {
+        restJobHistoryMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, UUID.randomUUID())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(content)
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @Test
+    @Transactional
+    void patchWithAValueOfAnotherTypeJobHistory() throws Exception {
+        // Initialize the database
+        insertedJobHistory = jobHistoryRepository.saveAndFlush(jobHistory);
+
+        // A field does not read its value from a JSON object
+        ObjectNode jobHistoryDTOPatch = om.valueToTree(jobHistoryMapper.toDto(jobHistory));
+        jobHistoryDTOPatch.putObject("startDate");
+
+        restJobHistoryMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, jobHistory.getId())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(om.writeValueAsBytes(jobHistoryDTOPatch))
+            )
+            .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -444,9 +627,5 @@ class JobHistoryResourceIT {
 
     protected void assertPersistedJobHistoryToMatchAllProperties(JobHistory expectedJobHistory) {
         assertJobHistoryAllPropertiesEquals(expectedJobHistory, getPersistedJobHistory(expectedJobHistory));
-    }
-
-    protected void assertPersistedJobHistoryToMatchUpdatableProperties(JobHistory expectedJobHistory) {
-        assertJobHistoryAllUpdatablePropertiesEquals(expectedJobHistory, getPersistedJobHistory(expectedJobHistory));
     }
 }

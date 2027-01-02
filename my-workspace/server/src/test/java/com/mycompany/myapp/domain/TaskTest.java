@@ -4,7 +4,7 @@ import static com.mycompany.myapp.domain.JobTestSamples.*;
 import static com.mycompany.myapp.domain.TaskTestSamples.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.mycompany.myapp.web.rest.TestUtil;
+import com.mycompany.myapp.test.util.TestUtil;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -45,5 +45,11 @@ class TaskTest {
         task.setJobs(new HashSet<>());
         assertThat(task.getJobs()).doesNotContain(jobBack);
         assertThat(jobBack.getTasks()).doesNotContain(task);
+
+        task.setJobs(null);
+        assertThat(task.getJobs()).isNull();
+
+        task.setJobs(new HashSet<>());
+        assertThat(task.getJobs()).isEmpty();
     }
 }

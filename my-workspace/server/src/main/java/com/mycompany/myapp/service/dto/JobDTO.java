@@ -1,5 +1,6 @@
 package com.mycompany.myapp.service.dto;
 
+import jakarta.validation.constraints.*;
 import java.io.Serializable;
 import java.util.HashSet;
 import java.util.Objects;
@@ -14,6 +15,7 @@ public class JobDTO implements Serializable {
 
     private UUID id;
 
+    @Size(max = 255)
     private String jobTitle;
 
     private Long minSalary;

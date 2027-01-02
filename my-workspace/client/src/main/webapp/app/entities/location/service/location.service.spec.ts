@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { ILocation } from '../location.model';
 import { sampleWithFullData, sampleWithNewData, sampleWithPartialData, sampleWithRequiredData } from '../location.test-samples';
 
-import { LocationService } from './location.service';
+import { LocationService, LocationsService } from './location.service';
 
 const requireRestSample: ILocation = {
   ...sampleWithRequiredData,
@@ -30,19 +30,26 @@ describe('Location Service', () => {
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.find('9fec3727-3421-4967-b213-ba36557ca194').subscribe(resp => (expectedResult = resp));
+      service.find('469e42cb-716b-406a-b8e0-a82cf8e41cdc').subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
 
+    it('should send the key of the location as the segments of its url', () => {
+      service.find('469e42cb-716b-406a-b8e0-a82cf8e41cdc').subscribe();
+
+      const req = httpMock.expectOne({ method: 'GET' });
+      expect(req.request.url).toContain('469e42cb-716b-406a-b8e0-a82cf8e41cdc');
+    });
+
     it('should create a Location', () => {
-      const location = { ...sampleWithNewData };
+      const entity = { ...sampleWithNewData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.create(location).subscribe(resp => (expectedResult = resp));
+      service.create(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'POST' });
       req.flush(returnedFromService);
@@ -50,25 +57,13 @@ describe('Location Service', () => {
     });
 
     it('should update a Location', () => {
-      const location = { ...sampleWithRequiredData };
+      const entity = { ...sampleWithRequiredData };
       const returnedFromService = { ...requireRestSample };
       const expected = { ...sampleWithRequiredData };
 
-      service.update(location).subscribe(resp => (expectedResult = resp));
+      service.update(entity).subscribe(resp => (expectedResult = resp));
 
       const req = httpMock.expectOne({ method: 'PUT' });
-      req.flush(returnedFromService);
-      expect(expectedResult).toMatchObject(expected);
-    });
-
-    it('should partial update a Location', () => {
-      const patchObject = { ...sampleWithPartialData };
-      const returnedFromService = { ...requireRestSample };
-      const expected = { ...sampleWithRequiredData };
-
-      service.partialUpdate(patchObject).subscribe(resp => (expectedResult = resp));
-
-      const req = httpMock.expectOne({ method: 'PATCH' });
       req.flush(returnedFromService);
       expect(expectedResult).toMatchObject(expected);
     });
@@ -82,12 +77,11 @@ describe('Location Service', () => {
 
       const req = httpMock.expectOne({ method: 'GET' });
       req.flush([returnedFromService]);
-      httpMock.verify();
       expect(expectedResult).toMatchObject([expected]);
     });
 
     it('should delete a Location', () => {
-      service.delete('9fec3727-3421-4967-b213-ba36557ca194').subscribe();
+      service.delete('469e42cb-716b-406a-b8e0-a82cf8e41cdc').subscribe();
 
       const requests = httpMock.match({ method: 'DELETE' });
       expect(requests).toHaveLength(1);
@@ -95,55 +89,55 @@ describe('Location Service', () => {
 
     describe('addLocationToCollectionIfMissing', () => {
       it('should add a Location to an empty array', () => {
-        const location: ILocation = sampleWithRequiredData;
-        expectedResult = service.addLocationToCollectionIfMissing([], location);
-        expect(expectedResult).toEqual([location]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addLocationToCollectionIfMissing([], entity);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should not add a Location to an array that contains it', () => {
-        const location: ILocation = sampleWithRequiredData;
-        const locationCollection: ILocation[] = [
+        const entity = sampleWithRequiredData;
+        const entityCollection: ILocation[] = [
           {
-            ...location,
+            ...entity,
           },
           sampleWithPartialData,
         ];
-        expectedResult = service.addLocationToCollectionIfMissing(locationCollection, location);
+        expectedResult = service.addLocationToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
       });
 
       it("should add a Location to an array that doesn't contain it", () => {
-        const location: ILocation = sampleWithRequiredData;
-        const locationCollection: ILocation[] = [sampleWithPartialData];
-        expectedResult = service.addLocationToCollectionIfMissing(locationCollection, location);
+        const entity = sampleWithRequiredData;
+        const entityCollection: ILocation[] = [sampleWithPartialData];
+        expectedResult = service.addLocationToCollectionIfMissing(entityCollection, entity);
         expect(expectedResult).toHaveLength(2);
-        expect(expectedResult).toContain(location);
+        expect(expectedResult).toContain(entity);
       });
 
       it('should add only unique Location to an array', () => {
-        const locationArray: ILocation[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
-        const locationCollection: ILocation[] = [sampleWithRequiredData];
-        expectedResult = service.addLocationToCollectionIfMissing(locationCollection, ...locationArray);
+        const entityArray: ILocation[] = [sampleWithRequiredData, sampleWithPartialData, sampleWithFullData];
+        const entityCollection: ILocation[] = [sampleWithRequiredData];
+        expectedResult = service.addLocationToCollectionIfMissing(entityCollection, ...entityArray);
         expect(expectedResult).toHaveLength(3);
       });
 
       it('should accept varargs', () => {
-        const location: ILocation = sampleWithRequiredData;
-        const location2: ILocation = sampleWithPartialData;
-        expectedResult = service.addLocationToCollectionIfMissing([], location, location2);
-        expect(expectedResult).toEqual([location, location2]);
+        const entity = sampleWithRequiredData;
+        const entity2 = sampleWithPartialData;
+        expectedResult = service.addLocationToCollectionIfMissing([], entity, entity2);
+        expect(expectedResult).toEqual([entity, entity2]);
       });
 
       it('should accept null and undefined values', () => {
-        const location: ILocation = sampleWithRequiredData;
-        expectedResult = service.addLocationToCollectionIfMissing([], null, location, undefined);
-        expect(expectedResult).toEqual([location]);
+        const entity = sampleWithRequiredData;
+        expectedResult = service.addLocationToCollectionIfMissing([], null, entity, undefined);
+        expect(expectedResult).toEqual([entity]);
       });
 
       it('should return initial array if no Location is added', () => {
-        const locationCollection: ILocation[] = [sampleWithRequiredData];
-        expectedResult = service.addLocationToCollectionIfMissing(locationCollection, undefined, null);
-        expect(expectedResult).toEqual(locationCollection);
+        const entityCollection: ILocation[] = [sampleWithRequiredData];
+        expectedResult = service.addLocationToCollectionIfMissing(entityCollection, undefined, null);
+        expect(expectedResult).toEqual(entityCollection);
       });
     });
 
@@ -154,7 +148,7 @@ describe('Location Service', () => {
 
         const compareResult = service.compareLocation(entity1, entity2);
 
-        expect(compareResult).toEqual(true);
+        expect(compareResult).toBe(true);
       });
 
       it('should return false if one entity is null', () => {
@@ -164,8 +158,8 @@ describe('Location Service', () => {
         const compareResult1 = service.compareLocation(entity1, entity2);
         const compareResult2 = service.compareLocation(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
       it('should return false if primaryKey differs', () => {
@@ -175,19 +169,34 @@ describe('Location Service', () => {
         const compareResult1 = service.compareLocation(entity1, entity2);
         const compareResult2 = service.compareLocation(entity2, entity1);
 
-        expect(compareResult1).toEqual(false);
-        expect(compareResult2).toEqual(false);
+        expect(compareResult1).toBe(false);
+        expect(compareResult2).toBe(false);
       });
 
-      it('should return false if primaryKey matches', () => {
+      it('should return true if primaryKey matches', () => {
         const entity1 = { id: '469e42cb-716b-406a-b8e0-a82cf8e41cdc' };
         const entity2 = { id: '469e42cb-716b-406a-b8e0-a82cf8e41cdc' };
 
         const compareResult1 = service.compareLocation(entity1, entity2);
         const compareResult2 = service.compareLocation(entity2, entity1);
 
-        expect(compareResult1).toEqual(true);
-        expect(compareResult2).toEqual(true);
+        expect(compareResult1).toBe(true);
+        expect(compareResult2).toBe(true);
+      });
+    });
+  });
+
+  describe('LocationsService', () => {
+    it('should list the locations of the params', async () => {
+      const locationsService = TestBed.inject(LocationsService);
+      locationsService.locationsParams.set({ page: 0 });
+      TestBed.tick();
+
+      httpMock.expectOne({ method: 'GET' }).flush([requireRestSample]);
+
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(locationsService.locations()).toMatchObject([sampleWithRequiredData]);
       });
     });
   });

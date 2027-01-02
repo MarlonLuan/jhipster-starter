@@ -1,9 +1,9 @@
-import { Directive, ElementRef, OnChanges, OnDestroy, OnInit, inject, input } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, OnChanges, OnInit, inject, input } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { TranslateService } from '@ngx-translate/core';
-import { Subject, takeUntil } from 'rxjs';
 
-import { translationNotFoundMessage } from 'app/config/translation.config';
+import { translationNotFoundMessage } from 'app/config';
 
 /**
  * A wrapper directive on top of the translation pipe as the inbuilt translation directive from ngx-translate is too verbose and buggy
@@ -11,20 +11,19 @@ import { translationNotFoundMessage } from 'app/config/translation.config';
 @Directive({
   selector: '[jhiTranslate]',
 })
-export default class TranslateDirective implements OnChanges, OnInit, OnDestroy {
+export default class TranslateDirective implements OnChanges, OnInit {
   readonly jhiTranslate = input.required<string>();
   readonly translateValues = input<Record<string, unknown>>();
 
-  private readonly directiveDestroyed = new Subject();
-
   private readonly el = inject(ElementRef);
   private readonly translateService = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    this.translateService.onLangChange.pipe(takeUntil(this.directiveDestroyed)).subscribe(() => {
+    this.translateService.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.getTranslation();
     });
-    this.translateService.onTranslationChange.pipe(takeUntil(this.directiveDestroyed)).subscribe(() => {
+    this.translateService.onTranslationChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.getTranslation();
     });
   }
@@ -33,15 +32,10 @@ export default class TranslateDirective implements OnChanges, OnInit, OnDestroy 
     this.getTranslation();
   }
 
-  ngOnDestroy(): void {
-    this.directiveDestroyed.next(null);
-    this.directiveDestroyed.complete();
-  }
-
   private getTranslation(): void {
     this.translateService
       .get(this.jhiTranslate(), this.translateValues())
-      .pipe(takeUntil(this.directiveDestroyed))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: value => {
           this.el.nativeElement.innerHTML = value;

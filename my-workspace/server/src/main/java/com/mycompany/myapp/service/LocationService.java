@@ -28,14 +28,6 @@ public interface LocationService {
     LocationDTO update(LocationDTO locationDTO);
 
     /**
-     * Partially updates a location.
-     *
-     * @param locationDTO the entity to update partially.
-     * @return the persisted entity.
-     */
-    Optional<LocationDTO> partialUpdate(LocationDTO locationDTO);
-
-    /**
      * Get all the locations.
      *
      * @param pageable the pagination information.
@@ -44,11 +36,11 @@ public interface LocationService {
     Page<LocationDTO> findAll(Pageable pageable);
 
     /**
-     * Get all the LocationDTO where Department is {@code null}.
+     * Get all the LocationDTO where DepartmentAsLocation is {@code null}.
      *
      * @return the {@link List} of entities.
      */
-    List<LocationDTO> findAllWhereDepartmentIsNull();
+    List<LocationDTO> findAllWhereDepartmentAsLocationIsNull();
 
     /**
      * Get the "id" location.

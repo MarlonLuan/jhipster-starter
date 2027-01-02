@@ -1,56 +1,62 @@
 package com.mycompany.myapp.web.rest;
 
+import static com.mycompany.myapp.domain.EmployeeTestSamples.*;
 import static com.mycompany.myapp.domain.JobAsserts.*;
-import static com.mycompany.myapp.web.rest.TestUtil.createUpdateProxyForBean;
+import static com.mycompany.myapp.domain.TaskTestSamples.*;
+import static com.mycompany.myapp.test.util.TestUtil.convertObjectToPartialUpdateBody;
+import static com.mycompany.myapp.test.util.TestUtil.createUpdateProxyForBean;
+import static com.mycompany.myapp.test.util.TestUtil.sameNumber;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
-import static org.mockito.Mockito.*;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mycompany.myapp.IntegrationTest;
 import com.mycompany.myapp.domain.Job;
+import com.mycompany.myapp.repository.EmployeeRepository;
 import com.mycompany.myapp.repository.JobRepository;
-import com.mycompany.myapp.service.JobService;
+import com.mycompany.myapp.repository.TaskRepository;
 import com.mycompany.myapp.service.dto.JobDTO;
 import com.mycompany.myapp.service.mapper.JobMapper;
 import jakarta.persistence.EntityManager;
-import java.util.ArrayList;
+import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Integration tests for the {@link JobResource} REST controller.
  */
 @IntegrationTest
-@ExtendWith(MockitoExtension.class)
 @AutoConfigureMockMvc
-@WithMockUser
+@WithMockUser(authorities = { "ROLE_USER" })
 class JobResourceIT {
 
-    private static final String DEFAULT_JOB_TITLE = "AAAAAAAAAA";
-    private static final String UPDATED_JOB_TITLE = "BBBBBBBBBB";
+    private static final String DEFAULT_JOB_TITLE = "Principal Division Strategist";
+    private static final String UPDATED_JOB_TITLE = "Senior Optimization Assistant";
 
-    private static final Long DEFAULT_MIN_SALARY = 1L;
-    private static final Long UPDATED_MIN_SALARY = 2L;
+    private static final Long DEFAULT_MIN_SALARY = 14685L;
+    private static final Long UPDATED_MIN_SALARY = 30543L;
 
-    private static final Long DEFAULT_MAX_SALARY = 1L;
-    private static final Long UPDATED_MAX_SALARY = 2L;
+    private static final Long DEFAULT_MAX_SALARY = 22638L;
+    private static final Long UPDATED_MAX_SALARY = 29420L;
 
     private static final String ENTITY_API_URL = "/api/jobs";
     private static final String ENTITY_API_URL_ID = ENTITY_API_URL + "/{id}";
@@ -61,14 +67,8 @@ class JobResourceIT {
     @Autowired
     private JobRepository jobRepository;
 
-    @Mock
-    private JobRepository jobRepositoryMock;
-
     @Autowired
     private JobMapper jobMapper;
-
-    @Mock
-    private JobService jobServiceMock;
 
     @Autowired
     private EntityManager em;
@@ -80,9 +80,15 @@ class JobResourceIT {
 
     private Job insertedJob;
 
+    @Autowired
+    private TaskRepository taskRepository;
+
+    @Autowired
+    private EmployeeRepository employeeRepository;
+
     /**
      * Create an entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -92,7 +98,7 @@ class JobResourceIT {
 
     /**
      * Create an updated entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -157,6 +163,44 @@ class JobResourceIT {
 
     @Test
     @Transactional
+    void patchJobWithUpperCaseId() throws Exception {
+        // Initialize the database
+        insertedJob = jobRepository.saveAndFlush(job);
+
+        // A UUID is the same whatever the case of its letters
+        var patchJson = om.createObjectNode();
+        patchJson.put("id", insertedJob.getId().toString().toUpperCase());
+
+        restJobMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedJob.getId())
+                    .with(csrf())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional
+    void checkJobTitleMaxLength() throws Exception {
+        long databaseSizeBeforeTest = getRepositoryCount();
+        // set the field one character over its max length
+        job.setJobTitle("a".repeat(256));
+
+        // Create the Job, which the validation of the field refuses.
+        JobDTO jobDTO = jobMapper.toDto(job);
+
+        restJobMockMvc
+            .perform(post(ENTITY_API_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(jobDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.validation"));
+
+        assertSameRepositoryCount(databaseSizeBeforeTest);
+    }
+
+    @Test
+    @Transactional
     void getAllJobs() throws Exception {
         // Initialize the database
         insertedJob = jobRepository.saveAndFlush(job);
@@ -168,25 +212,84 @@ class JobResourceIT {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(jsonPath("$.[*].id").value(hasItem(job.getId().toString())))
             .andExpect(jsonPath("$.[*].jobTitle").value(hasItem(DEFAULT_JOB_TITLE)))
-            .andExpect(jsonPath("$.[*].minSalary").value(hasItem(DEFAULT_MIN_SALARY.intValue())))
-            .andExpect(jsonPath("$.[*].maxSalary").value(hasItem(DEFAULT_MAX_SALARY.intValue())));
+            .andExpect(jsonPath("$.[*].minSalary").value(hasItem(sameNumber(BigDecimal.valueOf(DEFAULT_MIN_SALARY)))))
+            .andExpect(jsonPath("$.[*].maxSalary").value(hasItem(sameNumber(BigDecimal.valueOf(DEFAULT_MAX_SALARY)))));
     }
 
-    @SuppressWarnings({ "unchecked" })
-    void getAllJobsWithEagerRelationshipsIsEnabled() throws Exception {
-        when(jobServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+    @Test
+    @Transactional
+    void getAllJobsWhereJobHistoryAsJobIsNull() throws Exception {
+        // Initialize the database
+        insertedJob = jobRepository.saveAndFlush(job);
+        // Another one, taken by an entity of the owner side
+        var takenJob = jobRepository.saveAndFlush(createUpdatedEntity());
+        var owner = JobHistoryResourceIT.createEntity();
+        owner.setJob(takenJob);
+        em.persist(owner);
+        em.flush();
+        em.clear();
 
-        restJobMockMvc.perform(get(ENTITY_API_URL + "?eagerload=true")).andExpect(status().isOk());
-
-        verify(jobServiceMock, times(1)).findAllWithEagerRelationships(any());
+        // Get all the jobList free for the relationship
+        restJobMockMvc
+            .perform(get(ENTITY_API_URL + "?filter=jobhistoryasjob-is-null"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.[*].id").value(hasItem(job.getId().toString())))
+            .andExpect(jsonPath("$.[*].id").value(not(hasItem(takenJob.getId().toString()))));
     }
 
-    @SuppressWarnings({ "unchecked" })
-    void getAllJobsWithEagerRelationshipsIsNotEnabled() throws Exception {
-        when(jobServiceMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+    @Test
+    @Transactional
+    void getAllJobsSortedByWhatIsNotAProperty() throws Exception {
+        restJobMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
+    }
 
-        restJobMockMvc.perform(get(ENTITY_API_URL + "?eagerload=false")).andExpect(status().isOk());
-        verify(jobRepositoryMock, times(1)).findAll(any(Pageable.class));
+    @Test
+    @Transactional
+    void getAllJobsSortedByWhatIsNotAPropertyOfARelationship() throws Exception {
+        restJobMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=employee.doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
+    }
+
+    @Test
+    @Transactional
+    void findAllJobsWithTheirRelationships() {
+        // Initialize the database
+        insertedJob = jobRepository.saveAndFlush(job);
+        em.clear();
+
+        assertThat(jobRepository.findAllWithEagerRelationships()).contains(insertedJob);
+        assertThat(jobRepository.findAllWithEagerRelationships(PageRequest.of(0, Integer.MAX_VALUE))).contains(insertedJob);
+    }
+
+    @Test
+    @Transactional
+    void fetchBagRelationshipsKeepsTheOrder() {
+        // Initialize the database
+        insertedJob = jobRepository.saveAndFlush(job);
+        var otherJob = createUpdatedEntity();
+        jobRepository.saveAndFlush(otherJob);
+        em.clear();
+
+        assertThat(jobRepository.fetchBagRelationships(List.of(insertedJob, otherJob))).containsExactly(insertedJob, otherJob);
+        assertThat(jobRepository.fetchBagRelationships(List.of(otherJob, insertedJob))).containsExactly(otherJob, insertedJob);
+    }
+
+    @Test
+    @Transactional
+    void getAllJobsWithoutEagerRelationships() throws Exception {
+        // Initialize the database
+        insertedJob = jobRepository.saveAndFlush(job);
+
+        // Get all the jobList without loading the relationships
+        restJobMockMvc
+            .perform(get(ENTITY_API_URL + "?eagerload=false&sort=id,desc"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.[*].id").value(hasItem(job.getId().toString())));
     }
 
     @Test
@@ -202,8 +305,8 @@ class JobResourceIT {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(jsonPath("$.id").value(job.getId().toString()))
             .andExpect(jsonPath("$.jobTitle").value(DEFAULT_JOB_TITLE))
-            .andExpect(jsonPath("$.minSalary").value(DEFAULT_MIN_SALARY.intValue()))
-            .andExpect(jsonPath("$.maxSalary").value(DEFAULT_MAX_SALARY.intValue()));
+            .andExpect(jsonPath("$.minSalary").value(sameNumber(BigDecimal.valueOf(DEFAULT_MIN_SALARY))))
+            .andExpect(jsonPath("$.maxSalary").value(sameNumber(BigDecimal.valueOf(DEFAULT_MAX_SALARY))));
     }
 
     @Test
@@ -251,7 +354,7 @@ class JobResourceIT {
         // Create the Job
         JobDTO jobDTO = jobMapper.toDto(job);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restJobMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, jobDTO.getId())
@@ -259,7 +362,7 @@ class JobResourceIT {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(om.writeValueAsBytes(jobDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the Job in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -274,7 +377,7 @@ class JobResourceIT {
         // Create the Job
         JobDTO jobDTO = jobMapper.toDto(job);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -297,13 +400,67 @@ class JobResourceIT {
         // Create the Job
         JobDTO jobDTO = jobMapper.toDto(job);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobMockMvc
             .perform(put(ENTITY_API_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(jobDTO)))
             .andExpect(status().isMethodNotAllowed());
 
         // Validate the Job in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @Test
+    @Transactional
+    void shouldNotUpdateRelatedEntitiesThroughJob() throws Exception {
+        // Persist the related entities and a job related to them
+        var relatedTask = TaskResourceIT.createUpdatedEntity();
+        em.persist(relatedTask);
+        var relatedTaskValue = relatedTask.getTitle();
+        job.setTasks(new HashSet<>(Set.of(relatedTask)));
+        var relatedEmployee = EmployeeResourceIT.createUpdatedEntity();
+        em.persist(relatedEmployee);
+        var relatedEmployeeValue = relatedEmployee.getFirstName();
+        job.setEmployee(relatedEmployee);
+        em.flush();
+        insertedJob = jobRepository.saveAndFlush(job);
+
+        // Each nested related object carries another value, which must stay in the request
+        var relatedTaskJson = om.createObjectNode();
+        relatedTaskJson.set("id", om.valueToTree(relatedTask.getId()));
+        relatedTaskJson.set("title", om.valueToTree(getTaskSample2().getTitle()));
+        var relatedEmployeeJson = om.createObjectNode();
+        relatedEmployeeJson.set("id", om.valueToTree(relatedEmployee.getId()));
+        relatedEmployeeJson.set("firstName", om.valueToTree(getEmployeeSample2().getFirstName()));
+
+        ObjectNode updateJson = om.valueToTree(jobMapper.toDto(insertedJob));
+        updateJson.set("tasks", om.createArrayNode().add(relatedTaskJson));
+        updateJson.set("employee", relatedEmployeeJson);
+        restJobMockMvc
+            .perform(
+                put(ENTITY_API_URL_ID, insertedJob.getId())
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(updateJson))
+            )
+            .andExpect(status().isOk());
+
+        var patchJson = om.createObjectNode();
+        patchJson.set("id", om.valueToTree(insertedJob.getId()));
+        patchJson.set("tasks", om.createArrayNode().add(relatedTaskJson));
+        patchJson.set("employee", relatedEmployeeJson);
+        restJobMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedJob.getId())
+                    .with(csrf())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isOk());
+
+        em.flush();
+        em.clear();
+        assertThat(taskRepository.findById(relatedTask.getId()).orElseThrow().getTitle()).isEqualTo(relatedTaskValue);
+        assertThat(employeeRepository.findById(relatedEmployee.getId()).orElseThrow().getFirstName()).isEqualTo(relatedEmployeeValue);
     }
 
     @Test
@@ -325,7 +482,7 @@ class JobResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedJob.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedJob))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedJob))
             )
             .andExpect(status().isOk());
 
@@ -354,7 +511,7 @@ class JobResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedJob.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedJob))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedJob))
             )
             .andExpect(status().isOk());
 
@@ -373,7 +530,7 @@ class JobResourceIT {
         // Create the Job
         JobDTO jobDTO = jobMapper.toDto(job);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restJobMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, jobDTO.getId())
@@ -381,7 +538,7 @@ class JobResourceIT {
                     .contentType("application/merge-patch+json")
                     .content(om.writeValueAsBytes(jobDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the Job in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -396,7 +553,7 @@ class JobResourceIT {
         // Create the Job
         JobDTO jobDTO = jobMapper.toDto(job);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -419,13 +576,92 @@ class JobResourceIT {
         // Create the Job
         JobDTO jobDTO = jobMapper.toDto(job);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restJobMockMvc
             .perform(patch(ENTITY_API_URL).with(csrf()).contentType("application/merge-patch+json").content(om.writeValueAsBytes(jobDTO)))
             .andExpect(status().isMethodNotAllowed());
 
         // Validate the Job in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @Test
+    @Transactional
+    void putWithoutIdInTheBodyJob() throws Exception {
+        long databaseSizeBeforeUpdate = getRepositoryCount();
+        ObjectNode jobDTOJson = om.valueToTree(jobMapper.toDto(job));
+        jobDTOJson.remove("id");
+
+        // The id of the body is required, although the url has it
+        restJobMockMvc
+            .perform(
+                put(ENTITY_API_URL_ID, UUID.randomUUID())
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(jobDTOJson))
+            )
+            .andExpect(jsonPath("$.message").value("error.idnull"))
+            .andExpect(status().isBadRequest());
+
+        assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        quoteCharacter = '`',
+        value = { "{}|error.idnull", "{ \"id\": null }|error.idnull", "{ \"id\": 1 }|error.idinvalid" }
+    )
+    @Transactional
+    void patchWithoutAValidIdInTheBodyJob(String content, String message) throws Exception {
+        restJobMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, UUID.randomUUID())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(content)
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @Test
+    @Transactional
+    void patchWithAValueOfAnotherTypeJob() throws Exception {
+        // Initialize the database
+        insertedJob = jobRepository.saveAndFlush(job);
+
+        // A field does not read its value from a JSON object
+        ObjectNode jobDTOPatch = om.valueToTree(jobMapper.toDto(job));
+        jobDTOPatch.putObject("jobTitle");
+
+        restJobMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, job.getId())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(om.writeValueAsBytes(jobDTOPatch))
+            )
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
+    void patchWithATooLongValueJob() throws Exception {
+        // Initialize the database
+        insertedJob = jobRepository.saveAndFlush(job);
+
+        ObjectNode jobDTOPatch = om.valueToTree(jobMapper.toDto(job));
+        jobDTOPatch.put("jobTitle", "a".repeat(255 + 1));
+
+        restJobMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, job.getId())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(om.writeValueAsBytes(jobDTOPatch))
+            )
+            .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -467,9 +703,5 @@ class JobResourceIT {
 
     protected void assertPersistedJobToMatchAllProperties(Job expectedJob) {
         assertJobAllPropertiesEquals(expectedJob, getPersistedJob(expectedJob));
-    }
-
-    protected void assertPersistedJobToMatchUpdatableProperties(Job expectedJob) {
-        assertJobAllUpdatablePropertiesEquals(expectedJob, getPersistedJob(expectedJob));
     }
 }

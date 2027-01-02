@@ -1,14 +1,15 @@
 package com.mycompany.myapp.web.rest;
 
 import static com.mycompany.myapp.domain.RegionAsserts.*;
-import static com.mycompany.myapp.web.rest.TestUtil.createUpdateProxyForBean;
+import static com.mycompany.myapp.test.util.TestUtil.convertObjectToPartialUpdateBody;
+import static com.mycompany.myapp.test.util.TestUtil.createUpdateProxyForBean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mycompany.myapp.IntegrationTest;
 import com.mycompany.myapp.domain.Region;
 import com.mycompany.myapp.repository.RegionRepository;
@@ -19,23 +20,27 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Integration tests for the {@link RegionResource} REST controller.
  */
 @IntegrationTest
 @AutoConfigureMockMvc
-@WithMockUser
+@WithMockUser(authorities = { "ROLE_USER" })
 class RegionResourceIT {
 
-    private static final String DEFAULT_REGION_NAME = "AAAAAAAAAA";
-    private static final String UPDATED_REGION_NAME = "BBBBBBBBBB";
+    private static final String DEFAULT_REGION_NAME = "tame";
+    private static final String UPDATED_REGION_NAME = "brisk obediently observe";
 
     private static final String ENTITY_API_URL = "/api/regions";
     private static final String ENTITY_API_URL_ID = ENTITY_API_URL + "/{id}";
@@ -61,7 +66,7 @@ class RegionResourceIT {
 
     /**
      * Create an entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -71,7 +76,7 @@ class RegionResourceIT {
 
     /**
      * Create an updated entity for this test.
-     *
+     * <p>
      * This is a static method, as tests for other entities might also need it,
      * if they test an entity which requires the current entity.
      */
@@ -136,6 +141,44 @@ class RegionResourceIT {
 
     @Test
     @Transactional
+    void patchRegionWithUpperCaseId() throws Exception {
+        // Initialize the database
+        insertedRegion = regionRepository.saveAndFlush(region);
+
+        // A UUID is the same whatever the case of its letters
+        var patchJson = om.createObjectNode();
+        patchJson.put("id", insertedRegion.getId().toString().toUpperCase());
+
+        restRegionMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedRegion.getId())
+                    .with(csrf())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional
+    void checkRegionNameMaxLength() throws Exception {
+        long databaseSizeBeforeTest = getRepositoryCount();
+        // set the field one character over its max length
+        region.setRegionName("a".repeat(256));
+
+        // Create the Region, which the validation of the field refuses.
+        RegionDTO regionDTO = regionMapper.toDto(region);
+
+        restRegionMockMvc
+            .perform(post(ENTITY_API_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(regionDTO)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.validation"));
+
+        assertSameRepositoryCount(databaseSizeBeforeTest);
+    }
+
+    @Test
+    @Transactional
     void getAllRegions() throws Exception {
         // Initialize the database
         insertedRegion = regionRepository.saveAndFlush(region);
@@ -147,6 +190,36 @@ class RegionResourceIT {
             .andExpect(content().contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(jsonPath("$.[*].id").value(hasItem(region.getId().toString())))
             .andExpect(jsonPath("$.[*].regionName").value(hasItem(DEFAULT_REGION_NAME)));
+    }
+
+    @Test
+    @Transactional
+    void getAllRegionsWhereCountryAsRegionIsNull() throws Exception {
+        // Initialize the database
+        insertedRegion = regionRepository.saveAndFlush(region);
+        // Another one, taken by an entity of the owner side
+        var takenRegion = regionRepository.saveAndFlush(createUpdatedEntity());
+        var owner = CountryResourceIT.createEntity();
+        owner.setRegion(takenRegion);
+        em.persist(owner);
+        em.flush();
+        em.clear();
+
+        // Get all the regionList free for the relationship
+        restRegionMockMvc
+            .perform(get(ENTITY_API_URL + "?filter=countryasregion-is-null"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.[*].id").value(hasItem(region.getId().toString())))
+            .andExpect(jsonPath("$.[*].id").value(not(hasItem(takenRegion.getId().toString()))));
+    }
+
+    @Test
+    @Transactional
+    void getAllRegionsSortedByWhatIsNotAProperty() throws Exception {
+        restRegionMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
     }
 
     @Test
@@ -209,7 +282,7 @@ class RegionResourceIT {
         // Create the Region
         RegionDTO regionDTO = regionMapper.toDto(region);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restRegionMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, regionDTO.getId())
@@ -217,7 +290,7 @@ class RegionResourceIT {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(om.writeValueAsBytes(regionDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the Region in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -232,7 +305,7 @@ class RegionResourceIT {
         // Create the Region
         RegionDTO regionDTO = regionMapper.toDto(region);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restRegionMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -255,7 +328,7 @@ class RegionResourceIT {
         // Create the Region
         RegionDTO regionDTO = regionMapper.toDto(region);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restRegionMockMvc
             .perform(put(ENTITY_API_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(regionDTO)))
             .andExpect(status().isMethodNotAllowed());
@@ -281,7 +354,7 @@ class RegionResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedRegion.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedRegion))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedRegion))
             )
             .andExpect(status().isOk());
 
@@ -310,7 +383,7 @@ class RegionResourceIT {
                 patch(ENTITY_API_URL_ID, partialUpdatedRegion.getId())
                     .with(csrf())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedRegion))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedRegion))
             )
             .andExpect(status().isOk());
 
@@ -329,7 +402,7 @@ class RegionResourceIT {
         // Create the Region
         RegionDTO regionDTO = regionMapper.toDto(region);
 
-        // If the entity doesn't have an ID, it will throw BadRequestAlertException
+        // An entity that does not exist is not found
         restRegionMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, regionDTO.getId())
@@ -337,7 +410,7 @@ class RegionResourceIT {
                     .contentType("application/merge-patch+json")
                     .content(om.writeValueAsBytes(regionDTO))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Validate the Region in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
@@ -352,7 +425,7 @@ class RegionResourceIT {
         // Create the Region
         RegionDTO regionDTO = regionMapper.toDto(region);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restRegionMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, UUID.randomUUID())
@@ -375,7 +448,7 @@ class RegionResourceIT {
         // Create the Region
         RegionDTO regionDTO = regionMapper.toDto(region);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restRegionMockMvc
             .perform(
                 patch(ENTITY_API_URL).with(csrf()).contentType("application/merge-patch+json").content(om.writeValueAsBytes(regionDTO))
@@ -384,6 +457,85 @@ class RegionResourceIT {
 
         // Validate the Region in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @Test
+    @Transactional
+    void putWithoutIdInTheBodyRegion() throws Exception {
+        long databaseSizeBeforeUpdate = getRepositoryCount();
+        ObjectNode regionDTOJson = om.valueToTree(regionMapper.toDto(region));
+        regionDTOJson.remove("id");
+
+        // The id of the body is required, although the url has it
+        restRegionMockMvc
+            .perform(
+                put(ENTITY_API_URL_ID, UUID.randomUUID())
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(regionDTOJson))
+            )
+            .andExpect(jsonPath("$.message").value("error.idnull"))
+            .andExpect(status().isBadRequest());
+
+        assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        quoteCharacter = '`',
+        value = { "{}|error.idnull", "{ \"id\": null }|error.idnull", "{ \"id\": 1 }|error.idinvalid" }
+    )
+    @Transactional
+    void patchWithoutAValidIdInTheBodyRegion(String content, String message) throws Exception {
+        restRegionMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, UUID.randomUUID())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(content)
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(message));
+    }
+
+    @Test
+    @Transactional
+    void patchWithAValueOfAnotherTypeRegion() throws Exception {
+        // Initialize the database
+        insertedRegion = regionRepository.saveAndFlush(region);
+
+        // A field does not read its value from a JSON object
+        ObjectNode regionDTOPatch = om.valueToTree(regionMapper.toDto(region));
+        regionDTOPatch.putObject("regionName");
+
+        restRegionMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, region.getId())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(om.writeValueAsBytes(regionDTOPatch))
+            )
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
+    void patchWithATooLongValueRegion() throws Exception {
+        // Initialize the database
+        insertedRegion = regionRepository.saveAndFlush(region);
+
+        ObjectNode regionDTOPatch = om.valueToTree(regionMapper.toDto(region));
+        regionDTOPatch.put("regionName", "a".repeat(255 + 1));
+
+        restRegionMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, region.getId())
+                    .with(csrf())
+                    .contentType(MediaType.valueOf("application/merge-patch+json"))
+                    .content(om.writeValueAsBytes(regionDTOPatch))
+            )
+            .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -425,9 +577,5 @@ class RegionResourceIT {
 
     protected void assertPersistedRegionToMatchAllProperties(Region expectedRegion) {
         assertRegionAllPropertiesEquals(expectedRegion, getPersistedRegion(expectedRegion));
-    }
-
-    protected void assertPersistedRegionToMatchUpdatableProperties(Region expectedRegion) {
-        assertRegionAllUpdatablePropertiesEquals(expectedRegion, getPersistedRegion(expectedRegion));
     }
 }
